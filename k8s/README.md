@@ -14,19 +14,32 @@ k8s/
 └── verify.sh                   end-to-end check through the gateway (sign up, project, task, cache, logout, 429)
 ```
 
-From nothing to a running stack (about 15 minutes, most of it building images)
+From nothing to a running stack (a few minutes; nothing is built)
 ```
 kind create cluster --config k8s/cluster/kind-config.yaml
-docker build --network host -t projecty/platform-service:dev platform-service      # and the same for work-service
-kind load docker-image projecty/platform-service:dev projecty/work-service:dev --name projecty
 kubectl apply -k k8s/ingress/traefik
 kubectl apply -k k8s/addons/metrics-server
 kubectl apply -k k8s/overlays/dev
 k8s/verify.sh                                  the API is now at http://localhost:8080 (see Step 9 for the Angular apps)
 ```
+Platform and Work are not built here: their Deployments name the images that CI publishes to Docker Hub
+(`yuvaraj1102003/projecty-platform-service:production` and `...-work-service:production`). Every push to `PROJECTY_PRODUCTION`
+builds and pushes them (`docker-publish.yml` in each service repo), so the cluster runs what was last released. Kubernetes pulls
+the image itself when a pod starts; `imagePullPolicy: Always` is used because `production` is a moving tag. To pin a release use
+the `:sha-<commit>` tag. After a new release, `kubectl -n projecty rollout restart deploy/platform-service deploy/work-service`
+pulls it. If the repositories were private the cluster would need an image pull secret.
+
+Trying code that is not released yet: build it and point a Deployment at it for the test (a change you would not commit):
+```
+docker build --network host -t projecty/work-service:dev work-service
+kind load docker-image projecty/work-service:dev --name projecty
+kubectl -n projecty set image deploy/work-service work-service=projecty/work-service:dev
+kubectl -n projecty patch deploy/work-service --type=json -p '[{"op":"replace","path":"/spec/template/spec/containers/0/imagePullPolicy","value":"IfNotPresent"}]'
+```
 `--network host` on `docker build`: during a build Docker hands the container your host's resolver, which on this machine
 lists IPv6-only DNS servers the build network cannot reach, so Maven and npm fail with "Unknown host". Running containers
-fall back to 8.8.4.4 and work, which made the failure confusing. The host network uses the working resolver.
+fall back to 8.8.4.4 and work, which made the failure confusing. The host network uses the working resolver. `kubectl apply -k
+k8s/overlays/dev` puts the Docker Hub image back.
 
 Stop and start without losing anything: `docker stop projecty-control-plane projecty-worker projecty-worker2` and `docker start ...`.
 Throw it all away: `kind delete cluster --name projecty`.
@@ -102,8 +115,9 @@ kubectl -n projecty get endpoints mailpit                   the pod addresses th
   name; a scratch topic was created and removed.
 
 ## Step 5: Platform
-- **Images** are not pulled from a registry here: `docker build`, then `kind load docker-image` copies the image into every node;
-  `imagePullPolicy: IfNotPresent` makes Kubernetes use it. (A registry is a later step.)
+- **Images** come from Docker Hub: the Deployment's `image:` is the one CI publishes (`:production` = latest release,
+  `:sha-<commit>` = a fixed build) and Kubernetes pulls it when a pod starts. Running unreleased code means building it and
+  loading it into the nodes with `kind load docker-image` (see the top of this file).
 - **Config** is the same set of environment variables as `compose.yaml`, split in a **ConfigMap** (hosts, issuer, flags) and a
   **Secret** (database user and password), both loaded with `envFrom`. Spring turns `SPRING_DATASOURCE_URL` into
   `spring.datasource.url`, so the application needed no change.

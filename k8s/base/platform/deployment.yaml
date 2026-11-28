@@ -34,9 +34,11 @@ spec:
           command: ["sh", "-c", "until nc -z kafka 9092; do echo waiting for kafka; sleep 2; done"]
       containers:
         - name: platform-service
-          image: projecty/platform-service:dev
-          # The image was loaded into the kind nodes with `kind load docker-image`; never try to pull it from a registry.
-          imagePullPolicy: IfNotPresent
+          image: yuvaraj1102003/projecty-platform-service:production
+          # CI builds and pushes this image to Docker Hub on every push to PROJECTY_PRODUCTION (docker-publish.yml in the
+          # service repo): :production is the latest release, :sha-<commit> a fixed one. `production` keeps moving, so ask
+          # for the registry's current image whenever a pod starts; with a :sha-<commit> tag IfNotPresent would be enough.
+          imagePullPolicy: Always
           ports:
             - name: http
               containerPort: 8081

@@ -37,8 +37,11 @@ spec:
           command: ["sh", "-c", "until wget -q -O /dev/null http://platform-service:8081/actuator/health/readiness; do echo waiting for platform; sleep 3; done"]
       containers:
         - name: work-service
-          image: projecty/work-service:dev
-          imagePullPolicy: IfNotPresent
+          image: yuvaraj1102003/projecty-work-service:production
+          # CI builds and pushes this image to Docker Hub on every push to PROJECTY_PRODUCTION (docker-publish.yml in the
+          # service repo): :production is the latest release, :sha-<commit> a fixed one. `production` keeps moving, so ask
+          # for the registry's current image whenever a pod starts; with a :sha-<commit> tag IfNotPresent would be enough.
+          imagePullPolicy: Always
           ports:
             - name: http
               containerPort: 8082
