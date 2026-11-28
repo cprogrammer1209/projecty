@@ -91,6 +91,19 @@ services:
     labels:
       org.springframework.boot.ignore: "true"
 
+  # Browse the Redis cache at http://localhost:5540. First time: "Add Redis database", host redis, port 6379, no password.
+  redis-insight:
+    image: redis/redisinsight:3.10.2
+    ports:
+      - "5540:5540"
+    volumes:
+      - redis-insight-data:/data
+    depends_on:
+      redis:
+        condition: service_healthy
+    labels:
+      org.springframework.boot.ignore: "true"
+
   # ---- Apps: only started with --profile apps ----
 
   platform-service:
@@ -171,3 +184,4 @@ services:
 volumes:
   postgres-data:
   kafka-data:
+  redis-insight-data:
