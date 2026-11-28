@@ -61,7 +61,7 @@ window.TOOLS = [
   /* ---------- comms ---------- */
   { id: 'gateway', cat: 'comms', name: 'API Gateway (Traefik)', status: 'have', level: 2,
     short: 'One public entry point in front of all services.',
-    usage: 'Built: Traefik runs as the Kubernetes ingress controller (k8s/). Routes /api/work to Work and /api to Platform; only /api is exposed, not /actuator. The Angular apps stay outside the cluster and only need the gateway address (their proxy.conf.json sends /api to it). Kubernetes Services give it discovery and load balancing. Rate limiting stays in Platform (Redis); a Java gateway such as Spring Cloud Gateway is the alternative if you want custom filters, JWT pre-checks or circuit breakers at the edge.',
+    usage: 'Built: Traefik runs as the Kubernetes ingress controller (k8s/). Routes /api/work to Work and /api to Platform; only /api is exposed, not /actuator. The Angular apps stay outside the cluster and only need the gateway address (their proxy sends /api to it; the address is the API_GATEWAY_URL variable). Kubernetes Services give it discovery and load balancing. Rate limiting stays in Platform (Redis); a Java gateway such as Spring Cloud Gateway is the alternative if you want custom filters, JWT pre-checks or circuit breakers at the edge.',
     learn: ['Ingress, IngressClass and controllers', 'Path and host routing, longer path wins', 'Weighted routing for canary releases (next)', 'Rate limiting at the edge (per instance in Traefik, shared with Redis in Spring Cloud Gateway)'],
     pairs: ['redis', 'r4j', 'otel', 'keycloak', 'k8s'] },
   { id: 'grpc', cat: 'comms', name: 'gRPC', status: 'optional', level: 2,

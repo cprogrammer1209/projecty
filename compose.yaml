@@ -165,6 +165,11 @@ services:
     build: ./frontend
     ports:
       - "4200:80"
+    environment:
+      # Address of the API gateway (by default the kind cluster's Traefik on this machine, see k8s/README.md).
+      API_GATEWAY_URL: ${API_GATEWAY_URL:-http://host.docker.internal:8080}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     depends_on:
       - platform-service
       - work-service
@@ -176,6 +181,11 @@ services:
     build: ./admin-console
     ports:
       - "4300:80"
+    environment:
+      # Address of the API gateway (by default the kind cluster's Traefik on this machine, see k8s/README.md).
+      API_GATEWAY_URL: ${API_GATEWAY_URL:-http://host.docker.internal:8080}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     depends_on:
       - platform-service
     labels:

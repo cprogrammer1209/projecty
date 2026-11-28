@@ -144,6 +144,9 @@ services:
     restart: unless-stopped
     ports:
       - "4200:80"
+    environment:
+      # Public or internal address of the API gateway. Set it in .env; the default only names where one would run.
+      API_GATEWAY_URL: ${API_GATEWAY_URL:-http://gateway:8080}
     depends_on:
       - platform-service
       - work-service
@@ -154,6 +157,9 @@ services:
     restart: unless-stopped
     ports:
       - "4300:80"
+    environment:
+      # Public or internal address of the API gateway. Set it in .env; the default only names where one would run.
+      API_GATEWAY_URL: ${API_GATEWAY_URL:-http://gateway:8080}
     depends_on:
       - platform-service
 

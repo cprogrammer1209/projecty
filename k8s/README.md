@@ -186,7 +186,18 @@ the gateway, routed by host name; it worked, and was removed on purpose.)
 - Proof: through both dev servers started with plain `ng serve`, `/api/me`, `/api/work/projects`, `/api/admin/auth/me` return 401 from the right service,
   a user and an admin sign in (the refresh cookies keep their paths), a token works and refresh works; Traefik's access log shows
   each call routed to `platform-service` or `work-service`.
-- In production on a static host such as Vercel, the same idea is one rewrite: `/api/:path*` to the gateway's public URL.
+- **The address is an environment variable, `API_GATEWAY_URL`**, so no fixed URL lives in the Angular repos:
+  - `ng serve`: `proxy.conf.js` reads it (default `http://localhost:8080`), for example
+    `API_GATEWAY_URL=https://api.example.com npx ng serve`.
+  - Docker image: nginx fills `API_GATEWAY_URL` into its template when the container starts and sends every `/api` call there
+    (a full URL). nginx used to have two variables, `PLATFORM_UPSTREAM` and `WORK_UPSTREAM`, because it did the routing itself;
+    the gateway does that now, so one is enough. The Compose files set it (`compose.yaml` defaults to the cluster's gateway at
+    `host.docker.internal:8080`; `compose.prod.yaml` reads it from `.env`). Compose has no gateway of its own, so the Compose
+    Angular containers need the cluster running (or another gateway); a Traefik container in Compose would make it standalone.
+  - A browser never sees an environment variable. A variable is read when a process starts (Node, nginx) or at build time.
+  - Static hosts such as Vercel read variables at build time and their rewrite rules are fixed text, so the usual way is a
+    prebuild script that writes the rewrite file (for Vercel `vercel.json`: `/api/:path*` to the gateway) from the variable. That is
+    not built here (it cannot be checked without the host and that set-up is temporary); `vercel.json` is unchanged.
 
 ## Things this setup does not have yet
 TLS, a registry and CI that deploys, canary releases, NetworkPolicies, resource quotas, real secrets management, monitoring,
