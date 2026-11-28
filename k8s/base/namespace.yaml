@@ -1,0 +1,5 @@
+# A namespace is a folder for objects. Everything of ProjectY (except the gateway) lives in "projecty".
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: projecty

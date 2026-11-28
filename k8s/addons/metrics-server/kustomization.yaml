@@ -1,0 +1,14 @@
+# metrics-server v0.9.1 (components.yaml is the unmodified official manifest from the release page).
+# It reads CPU and memory from every node's kubelet and serves them to `kubectl top` and to the HorizontalPodAutoscaler.
+#   kubectl apply -k k8s/addons/metrics-server
+resources:
+  - components.yaml
+patches:
+  # kind's kubelets use self-signed certificates that metrics-server cannot verify, so skip the check. Local clusters only.
+  - target:
+      kind: Deployment
+      name: metrics-server
+    patch: |-
+      - op: add
+        path: /spec/template/spec/containers/0/args/-
+        value: --kubelet-insecure-tls

@@ -1,0 +1,5 @@
+# The gateway lives in its own namespace: it serves every application namespace, not just "projecty".
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: traefik

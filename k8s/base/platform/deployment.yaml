@@ -1,0 +1,82 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: platform-service
+  labels:
+    app: platform-service
+spec:
+  replicas: 2
+  # Rolling update: start one new pod, wait until it is Ready, only then stop an old one. Never fewer pods than before.
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: platform-service
+  template:
+    metadata:
+      labels:
+        app: platform-service
+    spec:
+      enableServiceLinks: false
+      # Time Kubernetes waits after SIGTERM before killing the pod. Spring finishes in-flight requests (SERVER_SHUTDOWN=graceful).
+      terminationGracePeriodSeconds: 45
+      # Kubernetes has no depends_on. An init container must finish before the app container starts, so the pod waits
+      # here until Postgres and Kafka accept connections instead of crashing and restarting.
+      initContainers:
+        - name: wait-for-postgres
+          image: busybox:1.37
+          command: ["sh", "-c", "until nc -z postgres 5432; do echo waiting for postgres; sleep 2; done"]
+        - name: wait-for-kafka
+          image: busybox:1.37
+          command: ["sh", "-c", "until nc -z kafka 9092; do echo waiting for kafka; sleep 2; done"]
+      containers:
+        - name: platform-service
+          image: projecty/platform-service:dev
+          # The image was loaded into the kind nodes with `kind load docker-image`; never try to pull it from a registry.
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8081
+          # preStop runs before SIGTERM. Removing a pod from the Service takes a moment to reach the gateway, so the pod
+          # keeps serving for 10 more seconds; nobody is sent to a pod that is already shutting down.
+          lifecycle:
+            preStop:
+              exec:
+                command: ["sleep", "10"]
+          envFrom:
+            - configMapRef:
+                name: platform-config
+            - secretRef:
+                name: platform-secrets
+          # Startup: gives the JVM and Flyway up to 30 x 5 s. Until it passes, the other two probes do not run.
+          startupProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: 5
+            failureThreshold: 30
+          # Readiness: not Ready means the Service sends it no traffic (for example while Postgres is unreachable).
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+          # Liveness: failing it restarts the container.
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: 20
+            timeoutSeconds: 3
+            failureThreshold: 3
+          # The JVM uses 75% of the memory limit for its heap (-XX:MaxRAMPercentage=75 in the Dockerfile).
+          resources:
+            requests:
+              cpu: 250m
+              memory: 384Mi
+            limits:
+              memory: 1Gi

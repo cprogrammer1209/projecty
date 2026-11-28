@@ -1,0 +1,22 @@
+# Local Kubernetes cluster for ProjectY: one control plane and two workers, all running as Docker containers.
+#   kind create cluster --config k8s/cluster/kind-config.yaml
+#   kind delete cluster --name projecty
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: projecty
+nodes:
+  - role: control-plane
+    kubeadmConfigPatches:
+      # The gateway (Traefik, Step 7) is scheduled on the node that has the port mapping below.
+      - |
+        kind: InitConfiguration
+        nodeRegistration:
+          kubeletExtraArgs:
+            node-labels: "ingress-ready=true"
+    extraPortMappings:
+      # kind has no cloud load balancer, so the host reaches the gateway through this node: localhost:8080 -> node port 80.
+      - containerPort: 80
+        hostPort: 8080
+        protocol: TCP
+  - role: worker
+  - role: worker

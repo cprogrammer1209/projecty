@@ -1,0 +1,19 @@
+# A Service gives the pods a stable name (mailpit.projecty.svc, or just "mailpit" inside the namespace)
+# and spreads traffic over the pods that are Ready. ClusterIP means it is reachable only inside the cluster.
+apiVersion: v1
+kind: Service
+metadata:
+  name: mailpit
+  labels:
+    app: mailpit
+spec:
+  type: ClusterIP
+  selector:
+    app: mailpit
+  ports:
+    - name: http
+      port: 8025
+      targetPort: http
+    - name: smtp
+      port: 1025
+      targetPort: smtp

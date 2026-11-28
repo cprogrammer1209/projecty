@@ -1,0 +1,40 @@
+# RBAC: who may do what in the Kubernetes API. Traefik is a program that watches the API for Ingress objects and for the
+# pods behind each Service, so it needs a ServiceAccount (its identity) plus read-only permissions on those objects.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: traefik
+  namespace: traefik
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: traefik
+rules:
+  - apiGroups: [""]
+    resources: ["services", "secrets", "nodes", "namespaces"]
+    verbs: ["get", "list", "watch"]
+  # EndpointSlices list the pods that are Ready behind each Service: this is how Traefik does service discovery.
+  - apiGroups: ["discovery.k8s.io"]
+    resources: ["endpointslices"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["networking.k8s.io"]
+    resources: ["ingresses", "ingressclasses"]
+    verbs: ["get", "list", "watch"]
+  # Lets Traefik write the "address" of the gateway back into Ingress objects.
+  - apiGroups: ["networking.k8s.io"]
+    resources: ["ingresses/status"]
+    verbs: ["update"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: traefik
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: traefik
+subjects:
+  - kind: ServiceAccount
+    name: traefik
+    namespace: traefik

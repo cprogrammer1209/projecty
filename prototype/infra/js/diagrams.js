@@ -21,7 +21,7 @@
     nodes: [
       n('fe', 'client', 20, 110, 170, 64, 'Angular app', 'frontend · :4200', { info: 'The customer app. Talks only to the proxy, never to a service directly.' }),
       n('ad', 'client', 20, 220, 170, 64, 'Admin console', 'admin-console · :4300', { info: 'Platform-admin app (tenants, audit, support sessions). Only calls Platform.' }),
-      n('px', 'gateway', 250, 155, 150, 70, 'Dev proxy / nginx', '/api → :8081\n/api/work → :8082', { info: 'Splits traffic by path. It is plain routing: no auth, rate limit or resilience. An API gateway would replace it (see Target).', tool: 'gateway' }),
+      n('px', 'gateway', 250, 155, 150, 70, 'Dev proxy / nginx', '/api → :8081\n/api/work → :8082', { info: 'Splits traffic by path. It is plain routing: no auth, rate limit or resilience. On Kubernetes, Traefik does this job (k8s/); without it an API gateway such as Spring Cloud Gateway would add auth, rate limit and resilience (see Target).', tool: 'gateway' }),
       n('mp', 'tool', 500, 5, 160, 46, 'Mailpit', 'SMTP :1025 · UI :8025', { info: 'Local mail catcher. Platform sends signup, verify, reset and invitation mails through MailService (external/mail).' }),
       n('pl', 'service', 480, 90, 200, 80, 'platform-service', 'auth · portals · members\n:8081', { info: 'Modules: account, session, token, portal, member, admin, impersonation, audit, outbox. Signs JWTs and serves the JWKS endpoint.' }),
       n('pdb', 'db', 480, 200, 200, 56, 'Postgres: platform', '', { tool: 'postgres', info: 'Platform\'s own database. Work never reads it.' }),

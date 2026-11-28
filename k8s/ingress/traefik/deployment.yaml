@@ -1,0 +1,70 @@
+# Traefik: the gateway. Routes come from Ingress objects (see k8s/base/ingress.yaml), not from files, so adding a service
+# or scaling one needs no change here.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: traefik
+  namespace: traefik
+  labels:
+    app: traefik
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: traefik
+  template:
+    metadata:
+      labels:
+        app: traefik
+    spec:
+      serviceAccountName: traefik
+      enableServiceLinks: false
+      # kind has no cloud load balancer. The kind node labelled ingress-ready forwards host port 8080 to its own port 80
+      # (cluster/kind-config.yaml), and hostPort below connects node port 80 to the container. So:
+      #   browser -> localhost:8080 -> node:80 -> this pod:8000
+      nodeSelector:
+        ingress-ready: "true"
+      # Control-plane nodes refuse ordinary pods (a taint); this pod says it tolerates that.
+      tolerations:
+        - key: node-role.kubernetes.io/control-plane
+          operator: Exists
+          effect: NoSchedule
+      containers:
+        - name: traefik
+          image: traefik:v3.8.0
+          args:
+            - --entrypoints.web.address=:8000
+            - --entrypoints.traefik.address=:8080
+            # Keep X-Forwarded-For from clients on private addresses (a proxy in front of the gateway) instead of overwriting it.
+            - --entrypoints.web.forwardedHeaders.trustedIPs=10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.1/32
+            - --providers.kubernetesingress=true
+            - --providers.kubernetesingress.ingressclass=traefik
+            - --ping=true
+            - --accesslog=true
+            - --accesslog.format=json
+            - --log.level=INFO
+            # Dev only: the dashboard on the internal port, reached with `kubectl -n traefik port-forward deploy/traefik 9000:8080`.
+            - --api.dashboard=true
+            - --api.insecure=true
+          ports:
+            - name: web
+              containerPort: 8000
+              hostPort: 80
+            - name: dashboard
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /ping
+              port: dashboard
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /ping
+              port: dashboard
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 256Mi

@@ -59,11 +59,11 @@ window.TOOLS = [
     pairs: ['kafka'] },
 
   /* ---------- comms ---------- */
-  { id: 'gateway', cat: 'comms', name: 'API Gateway (Spring Cloud Gateway)', status: 'planned', level: 2,
+  { id: 'gateway', cat: 'comms', name: 'API Gateway (Traefik)', status: 'have', level: 2,
     short: 'One public entry point in front of all services.',
-    usage: 'Replaces the dev proxy and nginx rules that split /api and /api/work. Adds rate limiting, request logging, JWT pre-check and circuit breakers in one place.',
-    learn: ['Route predicates and filters', 'Rate limiting with Redis', 'Propagate trace headers', 'Aggregate a health endpoint'],
-    pairs: ['redis', 'r4j', 'otel', 'keycloak'] },
+    usage: 'Built: Traefik runs as the Kubernetes ingress controller (k8s/). Routes /api/work to Work and /api to Platform; only /api is exposed, not /actuator. The Angular apps stay outside the cluster and only need the gateway address (their proxy.conf.json sends /api to it). Kubernetes Services give it discovery and load balancing. Rate limiting stays in Platform (Redis); a Java gateway such as Spring Cloud Gateway is the alternative if you want custom filters, JWT pre-checks or circuit breakers at the edge.',
+    learn: ['Ingress, IngressClass and controllers', 'Path and host routing, longer path wins', 'Weighted routing for canary releases (next)', 'Rate limiting at the edge (per instance in Traefik, shared with Redis in Spring Cloud Gateway)'],
+    pairs: ['redis', 'r4j', 'otel', 'keycloak', 'k8s'] },
   { id: 'grpc', cat: 'comms', name: 'gRPC', status: 'optional', level: 2,
     short: 'Typed, fast synchronous calls between services.',
     usage: 'For the few cases where a query truly needs an answer now (for example, "does this user exist?") and an event copy is not enough.',
@@ -86,10 +86,10 @@ window.TOOLS = [
     pairs: ['schemareg', 'gha'] },
 
   /* ---------- platform ---------- */
-  { id: 'k8s', cat: 'platform', name: 'Kubernetes (kind / minikube)', status: 'planned', level: 3,
+  { id: 'k8s', cat: 'platform', name: 'Kubernetes (kind)', status: 'have', level: 3,
     short: 'Orchestration: scaling, self-healing, rolling deploys.',
-    usage: 'Compose runs one copy of everything. Kubernetes lets you run 3 work-service pods, restart them on failure and roll out without downtime.',
-    learn: ['Pods, Deployments, Services, Ingress', 'ConfigMaps and Secrets', 'Liveness and readiness probes (Actuator health already exists)', 'Scale work-service and watch Kafka rebalance'],
+    usage: 'Built: the whole stack runs on a local kind cluster (k8s/, plain YAML with Kustomize). Work runs 2 to 3 pods behind one Service, Kafka splits its partitions across them, pods can be deleted, restarted or drained off a node with no failed requests, and an autoscaler adds a pod under load.',
+    learn: ['Pods, Deployments, Services, Ingress', 'ConfigMaps and Secrets', 'Liveness, readiness and startup probes (Actuator health)', 'StatefulSets and volumes for Postgres and Kafka', 'Rolling updates, PodDisruptionBudgets, node drain', 'metrics-server and the HorizontalPodAutoscaler'],
     pairs: ['helm', 'argo', 'mesh'] },
   { id: 'helm', cat: 'platform', name: 'Helm / Kustomize', status: 'planned', level: 2,
     short: 'Package Kubernetes manifests with per-environment values.',

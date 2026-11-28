@@ -1,0 +1,6 @@
+# Applied separately from the application: kubectl apply -k k8s/ingress/traefik
+resources:
+  - namespace.yaml
+  - rbac.yaml
+  - ingressclass.yaml
+  - deployment.yaml

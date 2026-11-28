@@ -57,6 +57,10 @@ docker compose --profile apps up --build -d       # infrastructure plus platform
 
 Same URLs and ports as above (the Angular apps are served by nginx, which proxies `/api` and `/api/work`). Stop host-run copies first, because the ports are the same. Plain `docker compose up -d` still starts only the infrastructure.
 
+### On Kubernetes (kind)
+
+The same images run on a local Kubernetes cluster behind a Traefik gateway: `k8s/README.md` has the steps, `k8s/verify.sh` checks the whole stack end to end. The API is then at http://localhost:8080 (the gateway). The Angular apps are not in the cluster: run them with `ng serve` in `frontend/` and `admin-console/`: their `proxy.conf.json` sends `/api` to the gateway, so the cluster has to be running first. It does not replace Compose; use one or the other, not both at once (memory).
+
 ## Branches, releases and production
 
 - `PROJECTY_DEV` is where daily work happens. `PROJECTY_PRODUCTION` is the release branch.

@@ -3,8 +3,8 @@
  * Story and task states: todo | doing | done | na (no screen involved) | deferred (moved elsewhere).
  * Progress counts MVP stories only; V1 and LATER stories are listed but not counted.
  */
-const PLAN_UPDATED = "2026-11-27";
-const NOW = {"step": 6, "layer": "fe", "state": "next", "note": "Task module is implemented (prototype, backend, Angular) and waiting for your review. Redis across the services (phase 1 and 2) is built and waiting for your review. Nothing is committed."};
+const PLAN_UPDATED = "2026-11-29";
+const NOW = {"step": "+K", "layer": "be", "state": "next", "note": "The Kubernetes learning path (steps 0 to 9) is built and waiting for your review. The Task module (Angular) and Redis caching are also still waiting for your review. Nothing is committed."};
 const PHASES = [{"id": 0, "name": "Phase 0 · Foundation", "ms": "M0"}, {"id": 1, "name": "Phase 1 · Core Work Management", "ms": "M1"}, {"id": 2, "name": "Phase 2 · Second Work Type & Findability", "ms": "M2"}, {"id": 3, "name": "Phase 3 · Planning & Time", "ms": "M3"}, {"id": 4, "name": "Phase 4 · Automation & Collaboration", "ms": "M4"}, {"id": 5, "name": "Phase 5 · Insight Layer", "ms": "M5"}, {"id": 6, "name": "Phase 6 · Platform, AI & Commercial", "ms": "M6"}];
 const MILESTONES = [{"id": "M0", "name": "Foundation", "what": "Sign up, create a portal, invite users, log in, assign profiles. Audit and events flowing."}, {"id": "M1", "name": "Usable Core", "what": "Projects, tasks, comments, list and Kanban views, notifications, attachments. First deployable release."}, {"id": "M2", "name": "Core Complete", "what": "Custom fields and layouts, issues, global search, Notification service extracted."}, {"id": "M3", "name": "Planning & Time", "what": "Gantt, calendar, timesheets with approval, utilization, budgets."}, {"id": "M4", "name": "Automation", "what": "Workflow rules, blueprints, SLAs, feeds, forums, wiki. Automation service live."}, {"id": "M5", "name": "Insight", "what": "Reports, dashboards, portfolio view."}, {"id": "M6", "name": "Platform & Commercial", "what": "Public API, webhooks, AI, SSO, plans and billing."}];
 const MODULES = [
@@ -599,6 +599,24 @@ const EXTRA = [{
   stories: [
     
   ]
+},
+{
+  step: "+K",
+  name: "Kubernetes (learning path)",
+  phase: "extra",
+  service: "All services",
+  req: 2,
+  file: "",
+  goal: "Run ProjectY on a local Kubernetes cluster (kind), one step at a time, to learn service discovery, scaling and the gateway by building them.",
+  scopeIn: "kind cluster, Mailpit, Redis, Postgres, Kafka, Platform (2 pods), Work (2 to 3 pods), Traefik as the ingress controller and API gateway, metrics-server and an autoscaler, resilience drills. Plain YAML with Kustomize in k8s/.",
+  scopeOut: "Helm, TLS, canary releases, GitOps, monitoring, a cloud cluster (each its own later step).",
+  layers: {"proto": 2, "be": 2, "fe": 2},
+  tasks: [{"layer": "be", "text": "Step 0: kind cluster (1 control plane, 2 workers, host 8080 to the ingress node)", "state": "done"}, {"layer": "be", "text": "Step 1: Mailpit as the first workload (Deployment, Service, probes, port-forward)", "state": "done"}, {"layer": "be", "text": "Step 2: Redis (probes, resource limits)", "state": "done"}, {"layer": "be", "text": "Step 3: Postgres (Secret, ConfigMap init script, StatefulSet, PersistentVolumeClaim)", "state": "done"}, {"layer": "be", "text": "Step 4: Kafka single node in KRaft mode (StatefulSet, advertised listeners)", "state": "done"}, {"layer": "be", "text": "Step 5: Platform (image load, ConfigMap and Secret, initContainers, health probes)", "state": "done"}, {"layer": "be", "text": "Step 6: Work with 2 replicas (Service discovery, load balancing, Kafka partitions)", "state": "done"}, {"layer": "be", "text": "Step 7: Traefik as the gateway (Ingress, IngressClass, RBAC): /api/work to Work, /api to Platform", "state": "done"}, {"layer": "be", "text": "Step 8: scaling and resilience (rolling updates with no failed requests, PodDisruptionBudgets, node drain, metrics-server, HPA)", "state": "done"}, {"layer": "fe", "text": "Step 9: the Angular apps stay outside the cluster and only need the gateway address (proxy.conf.json for ng serve)", "state": "done"}, {"layer": "be", "text": "k8s/verify.sh: end-to-end check through the gateway (26 checks) and docs (k8s/README.md, docs/06 part 5, infra map)", "state": "done"}],
+  decisions: [{"date": "2026-11-29", "text": "The Angular apps stay outside the cluster: they are static files, so only the API runs in Kubernetes, and the frontend knows just the gateway address."}, {"date": "2026-11-29", "text": "kind for the cluster, Postgres, Redis, Kafka and Mailpit inside it, plain YAML with Kustomize (no Helm yet)."}, {"date": "2026-11-29", "text": "Traefik runs as the Kubernetes ingress controller and is the API gateway; the Docker Compose gateway idea was dropped because a Service already does discovery and load balancing."}],
+  history: [{"date": "2026-11-29", "text": "Steps 2 to 9 built and verified in one run. The API stack runs on kind behind Traefik (the Angular apps stay outside and only need the gateway address): k8s/verify.sh passes 26 checks through http://localhost:8080 (sign up with the mail read from Mailpit, sign in, refresh cookie path kept, portal, Platform to Work event through Kafka, project and task, Redis hit, admin sign-in, logout ending the token in both services, 429). Drills with a request loop through the gateway: over 5,000 requests with zero failures while pods were deleted, both services were restarted, and a whole node was drained. The autoscaler took Work from 2 to 3 pods under load and back. Not covered: TLS, registry and CI deploy, canary releases, monitoring."}, {"date": "2026-11-29", "text": "Steps 0 and 1 done: kind cluster projecty (3 nodes) and Mailpit running in namespace projecty; a deleted pod was replaced in 2 seconds and the Service name resolves inside the cluster."}],
+  stories: [
+
+  ]
 }];
 const MISSED = [
   {"id": "m1", "text": "2FA (SEC-US-08)", "why": "Deferred from M0 to V1.", "module": 3, "source": "docs"},
@@ -618,6 +636,7 @@ const MISSED = [
   {"id": "m15", "text": "API documentation for work-service (Swagger, like Platform has)", "why": "Not in the docs. Platform has springdoc; the frontend is built against that contract.", "module": 4, "source": "suggestion"}
 ];
 const CHANGES = [
+  {"when": "2026-11-29", "tag": "added", "title": "ProjectY runs on Kubernetes (kind) behind Traefik", "body": "k8s/ builds the whole stack on a local kind cluster with plain YAML and Kustomize: Mailpit, Redis, Postgres, Kafka, Platform (2 pods) and Work (2 to 3 pods, autoscaled), with Traefik as the ingress controller, which is the API gateway (/api/work to Work, /api to Platform). The Angular apps are hosted outside the cluster and only need the gateway address (proxy.conf.json for ng serve). Kubernetes Services give discovery and load balancing; rolling updates, node drains and pod deletions cost no failed requests. k8s/verify.sh checks it end to end; k8s/README.md explains each step. No application code changed."},
   {"when": "2026-11-27", "tag": "added", "title": "Redis hit-or-miss caching of the read APIs", "body": "Project detail and list, task detail and per-project task list (Work), and /api/me, /api/portal, members, profiles, invitations and the portal, user and membership lookups (Platform) are now served from Redis on a hit. Keys carry the user and a permission fingerprint, plus versions that every write moves after commit, so a change shows on the next read. See docs/06 (cached reads, accepted limits) and docs/07 (keys)."},
   {"when": "2026-11-27", "tag": "added", "title": "Redis across Platform and Work", "body": "One shared Redis behind an external/redis port: membership cache with eviction on member changes, per-IP rate limits on the auth endpoints (429 with Retry-After), an access-token denylist so logout, password reset and ended support sessions stop working at once in both services, and a layout, field and status cache in Work. If Redis is down everything falls back to the database. The denylist key denylist:sid:{sessionId} is a contract between Platform and Work (docs/07-events.md)."},
   {"when": "2026-11-24", "tag": "added", "title": "Docker for every app, and a production release path", "body": "Each service and Angular app has a Dockerfile. docker compose --profile apps up --build runs everything locally; compose.prod.yaml runs the Docker Hub images in production. Merging into PROJECTY_PRODUCTION builds and pushes the images with GitHub Actions. Branches PROJECTY_DEV and PROJECTY_PRODUCTION separate daily work from releases."},

@@ -1,0 +1,80 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: work-service
+  labels:
+    app: work-service
+spec:
+  # Two identical pods behind one Service. They are interchangeable: no session lives in a pod (tokens are verified
+  # from Platform's public keys), the cache is the shared Redis, and Kafka hands each partition to one pod.
+  # replicas is left out on purpose: the HorizontalPodAutoscaler (hpa.yaml) owns the number of pods (2 to 3).
+  # Rolling update: start one new pod, wait until it is Ready, only then stop an old one. Never fewer pods than before.
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: work-service
+  template:
+    metadata:
+      labels:
+        app: work-service
+    spec:
+      enableServiceLinks: false
+      # Time Kubernetes waits after SIGTERM before killing the pod. Spring finishes in-flight requests (SERVER_SHUTDOWN=graceful).
+      terminationGracePeriodSeconds: 45
+      initContainers:
+        - name: wait-for-postgres
+          image: busybox:1.37
+          command: ["sh", "-c", "until nc -z postgres 5432; do echo waiting for postgres; sleep 2; done"]
+        - name: wait-for-kafka
+          image: busybox:1.37
+          command: ["sh", "-c", "until nc -z kafka 9092; do echo waiting for kafka; sleep 2; done"]
+        - name: wait-for-platform
+          image: busybox:1.37
+          command: ["sh", "-c", "until wget -q -O /dev/null http://platform-service:8081/actuator/health/readiness; do echo waiting for platform; sleep 3; done"]
+      containers:
+        - name: work-service
+          image: projecty/work-service:dev
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8082
+          # preStop runs before SIGTERM. Removing a pod from the Service takes a moment to reach the gateway, so the pod
+          # keeps serving for 10 more seconds; nobody is sent to a pod that is already shutting down.
+          lifecycle:
+            preStop:
+              exec:
+                command: ["sleep", "10"]
+          envFrom:
+            - configMapRef:
+                name: work-config
+            - secretRef:
+                name: work-secrets
+          startupProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: 5
+            failureThreshold: 30
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: 20
+            timeoutSeconds: 3
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 250m
+              memory: 384Mi
+            limits:
+              memory: 1Gi

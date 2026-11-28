@@ -1,0 +1,46 @@
+# A Deployment keeps N identical pods running and replaces them when they die or when the image changes.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mailpit
+  labels:
+    app: mailpit
+spec:
+  replicas: 1
+  # The Deployment manages every pod whose labels match this selector.
+  selector:
+    matchLabels:
+      app: mailpit
+  # Below is the pod template: what each pod looks like.
+  template:
+    metadata:
+      labels:
+        app: mailpit
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: mailpit
+          image: axllent/mailpit:v1.32.0
+          ports:
+            - name: http
+              containerPort: 8025
+            - name: smtp
+              containerPort: 1025
+          # Readiness: only a ready pod receives traffic from the Service. Liveness: a pod that fails it is restarted.
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /livez
+              port: http
+            periodSeconds: 10
+          # Requests are what the scheduler reserves for the pod; limits are the ceiling (memory over it kills the pod).
+          resources:
+            requests:
+              cpu: 20m
+              memory: 32Mi
+            limits:
+              memory: 128Mi

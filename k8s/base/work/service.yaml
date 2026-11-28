@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: work-service
+  labels:
+    app: work-service
+spec:
+  selector:
+    app: work-service
+  ports:
+    - name: http
+      port: 8082
+      targetPort: http

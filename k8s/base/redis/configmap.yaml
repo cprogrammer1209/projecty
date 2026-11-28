@@ -1,0 +1,13 @@
+# A ConfigMap holds configuration as data. Here it becomes the file /etc/redis/redis.conf inside the pod.
+# Redis is only a cache and a few counters in ProjectY, so nothing is saved to disk and memory is capped.
+# volatile-lru: when the cap is reached, drop the least recently used keys that have a TTL (every key we write has one).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: redis-config
+data:
+  redis.conf: |
+    maxmemory 128mb
+    maxmemory-policy volatile-lru
+    save ""
+    appendonly no
