@@ -1,7 +1,8 @@
 # overlays/dev plus the settings for a Codespace (or any host) whose gateway is called straight from a browser page served by
 # another site, for example the Angular apps on Vercel:
 #   kubectl apply -k k8s/overlays/codespace
-# Replace the two example addresses below with the real origins of your Angular apps (scheme and host, no path, no slash).
+# The origins below are the Vercel deployments of the customer app and the admin console (scheme and host, no path, no slash);
+# the localhost ones stay so a local `npm start` can call the same gateway. Change them if the apps move.
 #
 # Why these settings:
 #  - CORS: the browser calls the gateway itself, so each service must list the app's origin.
@@ -13,7 +14,9 @@
 # Variable names matter: Spring turns projecty.refresh-cookie.same-site into PROJECTY_REFRESHCOOKIE_SAMESITE (dashes removed,
 # no extra underscore); PROJECTY_REFRESH_COOKIE_SAME_SITE is silently ignored. The admin settings are single names
 # (projecty.admin.refresh-cookie-same-site), so their underscored form works. Both were checked against a running Platform.
-# Needs a Platform image that knows the SameSite settings (release it with a push to PROJECTY_PRODUCTION first).
+# Needs a Platform image that knows the SameSite settings: Docker Hub :production built on 2026-11-29 or later. A restart pulls
+# it (imagePullPolicy Always), and ConfigMap changes need the restart too:
+#   kubectl -n projecty rollout restart deploy/platform-service deploy/work-service
 resources:
   - ../dev
 patches:
@@ -23,10 +26,10 @@ patches:
     patch: |-
       - op: add
         path: /data/PROJECTY_CORS_ALLOWED_ORIGINS
-        value: "https://projecty.vercel.app,https://projecty-admin.vercel.app"
+        value: "https://projecty-frontend.vercel.app,https://projecty-admin-console.vercel.app,http://localhost:4200,http://localhost:4300"
       - op: add
         path: /data/PROJECTY_FRONTEND_URL
-        value: "https://projecty.vercel.app"
+        value: "https://projecty-frontend.vercel.app"
       - op: add
         path: /data/PROJECTY_REFRESHCOOKIE_SECURE
         value: "true"
@@ -45,4 +48,4 @@ patches:
     patch: |-
       - op: add
         path: /data/PROJECTY_CORS_ALLOWED_ORIGINS
-        value: "https://projecty.vercel.app"
+        value: "https://projecty-frontend.vercel.app,http://localhost:4200"
