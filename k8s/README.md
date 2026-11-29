@@ -200,7 +200,23 @@ the gateway, routed by host name; it worked, and was removed on purpose.)
 - Proof: through both dev servers started with plain `ng serve`, `/api/me`, `/api/work/projects`, `/api/admin/auth/me` return 401 from the right service,
   a user and an admin sign in (the refresh cookies keep their paths), a token works and refresh works; Traefik's access log shows
   each call routed to `platform-service` or `work-service`.
-- **The address is an environment variable, `API_GATEWAY_URL`**, so no fixed URL lives in the Angular repos:
+- **Direct calls (current).** The browser calls the gateway itself, so the Network tab shows `https://<gateway>/api/...`.
+  The address is `API_GATEWAY_URL` (shell or a `.env` file, see `.env.example`). `npm start` and `npm run build` run
+  `scripts/write-config.mjs`, which writes `public/config.json`; the app fetches it at startup (`ApiConfig`) and one interceptor
+  (`apiBaseInterceptor`) prefixes every `/api/...` call and sets `withCredentials`. The Docker image does the same at container
+  start (`docker/40-write-config.sh`) and no longer proxies `/api`. Unset means "this site", so `proxy.conf.js` still works.
+  Because the browser now makes cross-origin calls, the services must allow the app's origin
+  (`PROJECTY_CORS_ALLOWED_ORIGINS`, set in the ConfigMaps; the codespace overlay adds the hosted origins), and the refresh cookie must
+  be allowed across sites: `SameSite=Strict` is neither stored nor sent between different sites, so a hosted app on another domain
+  loses its session on reload. Platform now has the settings `projecty.refresh-cookie.same-site` and
+  `projecty.admin.refresh-cookie-same-site` (default Strict). `kubectl apply -k k8s/overlays/codespace` sets `None` with `Secure`
+  (HTTPS only; Safari and Firefox may still block third-party cookies; one domain for app and API avoids that).
+  Environment variable names: `PROJECTY_REFRESHCOOKIE_SAMESITE` and `PROJECTY_REFRESHCOOKIE_SECURE` for the customer cookie, but
+  `PROJECTY_ADMIN_REFRESH_COOKIE_SAME_SITE` and `PROJECTY_ADMIN_REFRESH_COOKIE_SECURE` for the admin one; the underscored customer
+  names are ignored without any error. Checked live: with the settings the cookies came back `Secure; SameSite=None`.
+  Checked in a real browser (page on localhost:4200, gateway on localhost:8080): every request, including the CORS preflights, went to
+  the gateway; signing in through the form worked and a reload restored the session from the cookie.
+- **Older description (proxy mode), still valid when `API_GATEWAY_URL` is unset:** the address is an environment variable, `API_GATEWAY_URL`, so no fixed URL lives in the Angular repos:
   - `ng serve`: `proxy.conf.js` reads it (default `http://localhost:8080`), for example
     `API_GATEWAY_URL=https://api.example.com npx ng serve`.
   - Docker image: nginx fills `API_GATEWAY_URL` into its template when the container starts and sends every `/api` call there

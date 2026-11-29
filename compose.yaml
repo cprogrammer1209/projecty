@@ -166,10 +166,9 @@ services:
     ports:
       - "4200:80"
     environment:
-      # Address of the API gateway (by default the kind cluster's Traefik on this machine, see k8s/README.md).
-      API_GATEWAY_URL: ${API_GATEWAY_URL:-http://host.docker.internal:8080}
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
+      # The API gateway as the BROWSER reaches it (by default the kind cluster's Traefik, see k8s/README.md). The browser
+      # calls it directly, so the gateway must allow this app's origin in PROJECTY_CORS_ALLOWED_ORIGINS.
+      API_GATEWAY_URL: ${API_GATEWAY_URL:-http://localhost:8080}
     depends_on:
       - platform-service
       - work-service
@@ -182,10 +181,9 @@ services:
     ports:
       - "4300:80"
     environment:
-      # Address of the API gateway (by default the kind cluster's Traefik on this machine, see k8s/README.md).
-      API_GATEWAY_URL: ${API_GATEWAY_URL:-http://host.docker.internal:8080}
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
+      # The API gateway as the BROWSER reaches it (by default the kind cluster's Traefik, see k8s/README.md). The browser
+      # calls it directly, so the gateway must allow this app's origin in PROJECTY_CORS_ALLOWED_ORIGINS.
+      API_GATEWAY_URL: ${API_GATEWAY_URL:-http://localhost:8080}
     depends_on:
       - platform-service
     labels:

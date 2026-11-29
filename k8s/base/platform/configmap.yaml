@@ -14,6 +14,8 @@ data:
   SPRING_DOCKER_COMPOSE_ENABLED: "false"
   # Trust X-Forwarded-For from the gateway (private addresses only), so rate limits count per client.
   SERVER_FORWARD_HEADERS_STRATEGY: native
+  # The browser calls the gateway directly, so these are the origins of the Angular apps (customer app, admin console).
+  PROJECTY_CORS_ALLOWED_ORIGINS: http://localhost:4200,http://localhost:4300
   # Must be the address users reach the gateway on: it ends up in every access token (iss) and Work checks it.
   PROJECTY_TOKEN_ISSUER: http://localhost:8080
   # Where the customer Angular app is hosted: links in verification and invitation emails point here (not at the gateway).

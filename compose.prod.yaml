@@ -145,8 +145,9 @@ services:
     ports:
       - "4200:80"
     environment:
-      # Public or internal address of the API gateway. Set it in .env; the default only names where one would run.
-      API_GATEWAY_URL: ${API_GATEWAY_URL:-http://gateway:8080}
+      # Public address of the API gateway, as the browser reaches it (the browser calls it directly). Set it in .env, and add
+      # this app's origin to CORS_ALLOWED_ORIGINS. The default is only a placeholder.
+      API_GATEWAY_URL: ${API_GATEWAY_URL:-https://api.example.com}
     depends_on:
       - platform-service
       - work-service
@@ -158,8 +159,9 @@ services:
     ports:
       - "4300:80"
     environment:
-      # Public or internal address of the API gateway. Set it in .env; the default only names where one would run.
-      API_GATEWAY_URL: ${API_GATEWAY_URL:-http://gateway:8080}
+      # Public address of the API gateway, as the browser reaches it (the browser calls it directly). Set it in .env, and add
+      # this app's origin to CORS_ALLOWED_ORIGINS. The default is only a placeholder.
+      API_GATEWAY_URL: ${API_GATEWAY_URL:-https://api.example.com}
     depends_on:
       - platform-service
 

@@ -59,7 +59,7 @@ Same URLs and ports as above (the Angular apps are served by nginx, which proxie
 
 ### On Kubernetes (kind)
 
-The same images run on a local Kubernetes cluster behind a Traefik gateway: `k8s/README.md` has the steps, `k8s/verify.sh` checks the whole stack end to end. The API is then at http://localhost:8080 (the gateway). The Angular apps are not in the cluster: run them with `ng serve` in `frontend/` and `admin-console/`: their `proxy.conf.js` sends `/api` to the gateway (`http://localhost:8080`, or the address in `API_GATEWAY_URL`), so the cluster has to be running first. The Angular Docker images take the same variable. It does not replace Compose; use one or the other, not both at once (memory).
+The same images run on a local Kubernetes cluster behind a Traefik gateway: `k8s/README.md` has the steps, `k8s/verify.sh` checks the whole stack end to end. The API is then at http://localhost:8080 (the gateway). The Angular apps are not in the cluster: run them with `ng serve` in `frontend/` and `admin-console/`: `API_GATEWAY_URL` (a shell variable or a `.env` file, see `.env.example`) is the gateway address the browser calls directly; `npm start` writes it into `public/config.json`. The services must allow the app's origin (CORS) and, for an app on another site, a `SameSite=None` refresh cookie (`k8s/overlays/codespace`). The Angular Docker images read the same variable when the container starts. It does not replace Compose; use one or the other, not both at once (memory).
 
 ## Branches, releases and production
 

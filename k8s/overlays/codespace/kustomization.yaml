@@ -1,0 +1,48 @@
+# overlays/dev plus the settings for a Codespace (or any host) whose gateway is called straight from a browser page served by
+# another site, for example the Angular apps on Vercel:
+#   kubectl apply -k k8s/overlays/codespace
+# Replace the two example addresses below with the real origins of your Angular apps (scheme and host, no path, no slash).
+#
+# Why these settings:
+#  - CORS: the browser calls the gateway itself, so each service must list the app's origin.
+#  - Refresh cookie SameSite=None and Secure: the app and the gateway are different sites, and a Strict cookie is neither
+#    stored nor sent across sites, which would sign users out on every reload. None needs HTTPS (Secure), which the
+#    Codespace port forwarding and Vercel both provide. Trade-off: browsers that block third-party cookies (Safari, Firefox
+#    in strict mode) can still refuse it; the fix for that is to host the app and the API under one domain.
+#  - PROJECTY_FRONTEND_URL is where the links in verification and invitation emails point.
+# Variable names matter: Spring turns projecty.refresh-cookie.same-site into PROJECTY_REFRESHCOOKIE_SAMESITE (dashes removed,
+# no extra underscore); PROJECTY_REFRESH_COOKIE_SAME_SITE is silently ignored. The admin settings are single names
+# (projecty.admin.refresh-cookie-same-site), so their underscored form works. Both were checked against a running Platform.
+# Needs a Platform image that knows the SameSite settings (release it with a push to PROJECTY_PRODUCTION first).
+resources:
+  - ../dev
+patches:
+  - target:
+      kind: ConfigMap
+      name: platform-config
+    patch: |-
+      - op: add
+        path: /data/PROJECTY_CORS_ALLOWED_ORIGINS
+        value: "https://projecty.vercel.app,https://projecty-admin.vercel.app"
+      - op: add
+        path: /data/PROJECTY_FRONTEND_URL
+        value: "https://projecty.vercel.app"
+      - op: add
+        path: /data/PROJECTY_REFRESHCOOKIE_SECURE
+        value: "true"
+      - op: add
+        path: /data/PROJECTY_REFRESHCOOKIE_SAMESITE
+        value: "None"
+      - op: add
+        path: /data/PROJECTY_ADMIN_REFRESH_COOKIE_SECURE
+        value: "true"
+      - op: add
+        path: /data/PROJECTY_ADMIN_REFRESH_COOKIE_SAME_SITE
+        value: "None"
+  - target:
+      kind: ConfigMap
+      name: work-config
+    patch: |-
+      - op: add
+        path: /data/PROJECTY_CORS_ALLOWED_ORIGINS
+        value: "https://projecty.vercel.app"
