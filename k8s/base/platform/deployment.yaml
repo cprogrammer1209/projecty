@@ -5,7 +5,7 @@ metadata:
   labels:
     app: platform-service
 spec:
-  replicas: 2
+  replicas: 1
   # Rolling update: start one new pod, wait until it is Ready, only then stop an old one. Never fewer pods than before.
   strategy:
     type: RollingUpdate
