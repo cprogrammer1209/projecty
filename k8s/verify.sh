@@ -1,11 +1,11 @@
 #!/bin/bash
-# End-to-end check of the stack through the gateway (default http://localhost:8080). Needs curl, jq, python3 and kubectl.
+# End-to-end check of the stack through the gateway (default http://localhost). Needs curl, jq, python3 and kubectl (pointing at the k3s cluster; run it on the server or with its kubeconfig).
 #   k8s/verify.sh                run everything
-#   BASE=http://host:port k8s/verify.sh
+#   BASE=http://<server-ip> k8s/verify.sh
 # It signs up a throw-away user (the verification mail is read from Mailpit through a port-forward), signs in, creates a
 # portal, a project and a task, and checks routing, cookies, caching, logout and rate limiting. Each run creates new data.
 set -u
-BASE=${BASE:-http://localhost:8080}
+BASE=${BASE:-http://localhost}
 NS=projecty
 TMP=$(mktemp -d)
 JAR=$TMP/jar

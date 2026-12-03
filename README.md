@@ -57,9 +57,9 @@ docker compose --profile apps up --build -d       # infrastructure plus platform
 
 Same URLs and ports as above (the Angular apps are served by nginx, which proxies `/api` and `/api/work`). Stop host-run copies first, because the ports are the same. Plain `docker compose up -d` still starts only the infrastructure.
 
-### On Kubernetes (kind)
+### On Kubernetes (k3s)
 
-The same images run on a local Kubernetes cluster behind a Traefik gateway: `k8s/README.md` has the steps, `k8s/verify.sh` checks the whole stack end to end. The API is then at http://localhost:8080 (the gateway). The Angular apps are not in the cluster: run them with `ng serve` in `frontend/` and `admin-console/`: `API_GATEWAY_URL` (a shell variable or a `.env` file, see `.env.example`) is the gateway address the browser calls directly; `npm start` writes it into `public/config.json`. The services must allow the app's origin (CORS) and, for an app on another site, a `SameSite=None` refresh cookie (`k8s/overlays/codespace`). The Angular Docker images read the same variable when the container starts. It does not replace Compose; use one or the other, not both at once (memory).
+The same images run on a k3s cluster (one or several servers) behind k3s's bundled Traefik gateway: `k8s/README.md` has the steps, `k8s/verify.sh` checks the whole stack end to end. The API is then at `http://<server-ip>` (the gateway, port 80). The earlier local kind setup is archived in `k8s-kind/`. The Angular apps are not in the cluster: run them with `ng serve` in `frontend/` and `admin-console/`: `API_GATEWAY_URL` (a shell variable or a `.env` file, see `.env.example`) is the gateway address the browser calls directly; `npm start` writes it into `public/config.json`. The services must allow the app's origin (CORS) and, for an app on another site, a `SameSite=None` refresh cookie (`k8s/overlays/codespace`). The Angular Docker images read the same variable when the container starts. It does not replace Compose; use one or the other, not both at once (memory).
 
 ## Branches, releases and production
 

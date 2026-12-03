@@ -1,0 +1,12 @@
+# /etc/rancher/k3s/config.yaml on the FIRST server (the control plane). Create it before installing k3s:
+#   sudo mkdir -p /etc/rancher/k3s && sudo cp k8s/cluster/server-config.yaml /etc/rancher/k3s/config.yaml
+#   curl -sfL https://get.k3s.io | sh -
+# k3s bundles Traefik (the gateway, ports 80/443), metrics-server, the local-path storage class and a service load balancer,
+# so nothing else is installed for them.
+write-kubeconfig-mode: "0644"
+tls-san:
+  # The public IP or DNS name you will use from outside to reach the API server (add every name you use).
+  - CHANGE-ME-server-ip-or-dns
+node-label:
+  # The node that keeps the Postgres and Kafka data (the overlay pins them to this label).
+  - "projecty/storage=true"

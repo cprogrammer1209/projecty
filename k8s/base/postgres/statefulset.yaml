@@ -57,14 +57,14 @@ spec:
         - name: init
           configMap:
             name: postgres-init
-  # Each pod gets its own PersistentVolumeClaim made from this template. The "standard" StorageClass (kind) creates the
+  # Each pod gets its own PersistentVolumeClaim made from this template. The "local-path" StorageClass (built into k3s) creates the
   # volume on demand, on the node where the pod is first scheduled, and it stays there.
   volumeClaimTemplates:
     - metadata:
         name: data
       spec:
         accessModes: ["ReadWriteOnce"]
-        storageClassName: standard
+        storageClassName: local-path
         resources:
           requests:
             storage: 1Gi

@@ -1,4 +1,4 @@
-# Traefik: the gateway. Routes come from Ingress objects (see k8s/base/ingress.yaml), not from files, so adding a service
+# Traefik: the gateway. Routes come from Ingress objects (see k8s-kind/base/ingress.yaml), not from files, so adding a service
 # or scaling one needs no change here.
 apiVersion: apps/v1
 kind: Deployment

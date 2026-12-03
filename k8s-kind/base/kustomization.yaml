@@ -1,0 +1,9 @@
+resources:
+  - namespace.yaml
+  - mailpit
+  - redis
+  - postgres
+  - kafka
+  - platform
+  - work
+  - ingress.yaml

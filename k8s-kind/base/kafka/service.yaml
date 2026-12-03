@@ -1,0 +1,17 @@
+# Headless: clients resolve "kafka" to the pod, and the pod's own name kafka-0.kafka.<namespace>.svc is what the broker
+# advertises. publishNotReadyAddresses lets that name resolve while the broker is still starting.
+apiVersion: v1
+kind: Service
+metadata:
+  name: kafka
+  labels:
+    app: kafka
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: true
+  selector:
+    app: kafka
+  ports:
+    - name: kafka
+      port: 9092
+      targetPort: kafka

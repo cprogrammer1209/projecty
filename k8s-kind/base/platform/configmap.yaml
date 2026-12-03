@@ -1,0 +1,30 @@
+# Non-secret settings, passed to the container as environment variables. Spring maps SPRING_DATASOURCE_URL to
+# spring.datasource.url and so on, so no change to the application or its application.yml is needed.
+# These are the same variables compose.yaml sets, with Compose service names replaced by Kubernetes Service names.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: platform-config
+data:
+  SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/platform
+  SPRING_MAIL_HOST: mailpit
+  SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+  SPRING_DATA_REDIS_HOST: redis
+  # The spring-boot-docker-compose dependency would try to start compose.yaml; there is no Docker in the pod.
+  SPRING_DOCKER_COMPOSE_ENABLED: "false"
+  # Trust X-Forwarded-For from the gateway (private addresses only), so rate limits count per client.
+  SERVER_FORWARD_HEADERS_STRATEGY: native
+  # The browser calls the gateway directly, so these are the origins of the Angular apps (customer app, admin console).
+  PROJECTY_CORS_ALLOWED_ORIGINS: http://localhost:4200,http://localhost:4300
+  # Must be the address users reach the gateway on: it ends up in every access token (iss) and Work checks it.
+  PROJECTY_TOKEN_ISSUER: http://localhost:8080
+  # Where the customer Angular app is hosted: links in verification and invitation emails point here (not at the gateway).
+  PROJECTY_FRONTEND_URL: http://localhost:4200
+  # Finish in-flight requests before stopping (the pod gets a grace period, see the Deployment).
+  SERVER_SHUTDOWN: graceful
+  SPRING_LIFECYCLE_TIMEOUT_PER_SHUTDOWN_PHASE: 20s
+  MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED: "true"
+  # Access log to a file inside the pod, so the drills can count which pod served which request.
+  SERVER_TOMCAT_ACCESSLOG_ENABLED: "true"
+  SERVER_TOMCAT_ACCESSLOG_DIRECTORY: /tmp
+  SERVER_TOMCAT_ACCESSLOG_BUFFERED: "false"

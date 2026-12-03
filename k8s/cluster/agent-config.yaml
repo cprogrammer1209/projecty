@@ -1,0 +1,7 @@
+# /etc/rancher/k3s/config.yaml on every extra server (worker node). Fill the two values, then install the agent:
+#   sudo mkdir -p /etc/rancher/k3s && sudo cp k8s/cluster/agent-config.yaml /etc/rancher/k3s/config.yaml
+#   curl -sfL https://get.k3s.io | K3S_URL=https://<server-ip>:6443 K3S_TOKEN=<token> sh -s - agent
+# The token is on the first server: sudo cat /var/lib/rancher/k3s/server/node-token
+# Port 6443 (API) must be reachable from the agent to the server; nodes also need 8472/udp between them (flannel).
+server: https://CHANGE-ME-server-ip:6443
+token: CHANGE-ME-node-token

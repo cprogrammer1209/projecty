@@ -1,6 +1,6 @@
 # metrics-server v0.9.1 (components.yaml is the unmodified official manifest from the release page).
 # It reads CPU and memory from every node's kubelet and serves them to `kubectl top` and to the HorizontalPodAutoscaler.
-#   kubectl apply -k k8s/addons/metrics-server
+#   kubectl apply -k k8s-kind/addons/metrics-server
 resources:
   - components.yaml
 patches:

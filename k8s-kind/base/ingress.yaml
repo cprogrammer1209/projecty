@@ -1,0 +1,26 @@
+# Routing rules for the gateway. Only /api is exposed: /actuator and /.well-known stay inside the cluster.
+# The Angular apps are not part of the cluster: they are hosted separately and only need this gateway's address.
+# Traefik gives a longer path priority over a shorter one, so /api/work wins over /api.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: projecty-api
+spec:
+  ingressClassName: traefik
+  rules:
+    - http:
+        paths:
+          - path: /api/work
+            pathType: Prefix
+            backend:
+              service:
+                name: work-service
+                port:
+                  number: 8082
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: platform-service
+                port:
+                  number: 8081

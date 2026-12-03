@@ -1,0 +1,9 @@
+# Runs once, when the data directory is first created (the image executes everything in /docker-entrypoint-initdb.d).
+# Same content as docker/postgres/init/01-create-work-db.sql: the Work service has its own database.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postgres-init
+data:
+  01-create-work-db.sql: |
+    CREATE DATABASE work;

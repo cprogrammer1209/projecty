@@ -1,15 +1,15 @@
-# Dev (kind) variant. Kustomize takes the base and applies changes on top without copying files:
+# k3s variant. Kustomize takes the base and applies changes on top without copying files:
 #   kubectl apply -k k8s/overlays/dev      apply     kubectl kustomize k8s/overlays/dev      only print the result
 namespace: projecty
 resources:
   - ../../base
 patches:
-  # Postgres and Kafka keep their data on a volume that lives on one node (kind's local-path storage). Pinning them to
-  # projecty-worker leaves projecty-worker2 free to be drained in the scaling drills.
+  # Postgres and Kafka keep their data on a volume that lives on one node (k3s local-path storage). Label the node that
+  # should hold the data once:  kubectl label node <name> projecty/storage=true
   - target:
       kind: StatefulSet
     patch: |-
       - op: add
         path: /spec/template/spec/nodeSelector
         value:
-          kubernetes.io/hostname: projecty-worker
+          projecty/storage: "true"

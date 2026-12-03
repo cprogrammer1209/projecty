@@ -166,7 +166,7 @@ services:
     ports:
       - "4200:80"
     environment:
-      # The API gateway as the BROWSER reaches it (by default the kind cluster's Traefik, see k8s/README.md). The browser
+      # The API gateway as the BROWSER reaches it (by default the cluster's Traefik, see k8s/README.md; the old kind setup in k8s-kind/ used port 8080, k3s uses port 80). The browser
       # calls it directly, so the gateway must allow this app's origin in PROJECTY_CORS_ALLOWED_ORIGINS.
       API_GATEWAY_URL: ${API_GATEWAY_URL:-http://localhost:8080}
     depends_on:
@@ -181,7 +181,7 @@ services:
     ports:
       - "4300:80"
     environment:
-      # The API gateway as the BROWSER reaches it (by default the kind cluster's Traefik, see k8s/README.md). The browser
+      # The API gateway as the BROWSER reaches it (by default the cluster's Traefik, see k8s/README.md; the old kind setup in k8s-kind/ used port 8080, k3s uses port 80). The browser
       # calls it directly, so the gateway must allow this app's origin in PROJECTY_CORS_ALLOWED_ORIGINS.
       API_GATEWAY_URL: ${API_GATEWAY_URL:-http://localhost:8080}
     depends_on:
