@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Automation service plan · ProjectY</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script>
+  // Same saved theme as the app, the prototype and the main plan page.
+  (function () { try { var t = localStorage.getItem('py-theme'); if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t); } catch (e) {} })();
+</script>
+<style>
+:root {
+  --surface-0:#FFFFFF; --surface-1:#F6F7F9; --surface-2:#EEF0F3; --border:#E3E6EB; --border-control:#7D8696;
+  --ink:#14161A; --ink-muted:#5B6270; --brand:#2A5BD7; --brand-hover:#2149B8; --brand-subtle:#EBF0FD; --on-brand:#FFFFFF;
+  --done:#127235; --done-subtle:#E6F4EC; --partial:#A44A06; --partial-subtle:#FDF0E1;
+  --font-ui:'Inter',system-ui,sans-serif; --font-mono:'JetBrains Mono',ui-monospace,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --surface-0:#0E0F12; --surface-1:#15171C; --surface-2:#1C1F26; --border:#2A2E37; --border-control:#687083;
+    --ink:#ECEEF2; --ink-muted:#9AA1AE; --brand:#7C9BFF; --brand-hover:#9AB2FF; --brand-subtle:#1A2442; --on-brand:#0E0F12;
+    --done:#4ADE80; --done-subtle:#12301F; --partial:#FFB547; --partial-subtle:#33260F; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"] {
+  --surface-0:#0E0F12; --surface-1:#15171C; --surface-2:#1C1F26; --border:#2A2E37; --border-control:#687083;
+  --ink:#ECEEF2; --ink-muted:#9AA1AE; --brand:#7C9BFF; --brand-hover:#9AB2FF; --brand-subtle:#1A2442; --on-brand:#0E0F12;
+  --done:#4ADE80; --done-subtle:#12301F; --partial:#FFB547; --partial-subtle:#33260F; color-scheme:dark;
+}
+*,*::before,*::after { box-sizing:border-box; margin:0; padding:0; }
+html { scroll-behavior:smooth; scroll-padding-top:16px; }
+html,body { background:var(--surface-1); color:var(--ink); font:400 14px/22px var(--font-ui); -webkit-font-smoothing:antialiased; }
+a { color:var(--brand); } a:hover { color:var(--brand-hover); }
+:focus-visible { outline:2px solid var(--brand); outline-offset:2px; border-radius:4px; }
+button { font:inherit; color:inherit; }
+code { font:400 12px/18px var(--font-mono); background:var(--surface-2); padding:1px 5px; border-radius:4px; }
+.wrap { max-width:1080px; margin:0 auto; padding:24px 16px 56px; }
+@media (min-width:700px) { .wrap { padding:32px 32px 72px; } }
+.back { display:inline-block; margin-bottom:14px; font-size:13px; text-decoration:none; }
+.top { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; margin-bottom:8px; }
+.top h1 { font:600 26px/32px var(--font-ui); letter-spacing:-.03em; }
+.top p { color:var(--ink-muted); margin-top:4px; max-width:70ch; }
+.icon-btn { width:32px; height:32px; flex-shrink:0; border:1px solid var(--border); border-radius:7px; background:var(--surface-0); cursor:pointer; display:grid; place-items:center; }
+.icon-btn:hover { background:var(--surface-2); } .icon-btn svg { width:16px; height:16px; }
+.card { background:var(--surface-0); border:1px solid var(--border); border-radius:10px; }
+.chip { display:inline-flex; align-items:center; height:20px; padding:0 8px; border-radius:99px; font:600 11px/1 var(--font-ui); border:1px solid var(--border); background:var(--surface-1); color:var(--ink-muted); white-space:nowrap; }
+.chip.now { color:var(--brand); background:var(--brand-subtle); border-color:transparent; }
+.chip.done { color:var(--done); background:var(--done-subtle); border-color:transparent; }
+.chip.warn { color:var(--partial); background:var(--partial-subtle); border-color:transparent; }
+.toc { display:flex; flex-wrap:wrap; gap:6px; margin:18px 0 4px; }
+.toc a { font-size:12px; padding:4px 10px; border:1px solid var(--border); border-radius:99px; background:var(--surface-0); text-decoration:none; color:var(--ink); }
+.toc a:hover { border-color:var(--brand); color:var(--brand); }
+.status { margin-top:16px; padding:14px 18px; border-color:var(--partial); background:var(--partial-subtle); font-size:13px; }
+section { margin-top:36px; }
+section > h2 { font:600 18px/26px var(--font-ui); letter-spacing:-.015em; display:flex; gap:10px; align-items:baseline; }
+section > h2 .n { font:500 12px/16px var(--font-mono); color:var(--ink-muted); }
+section > .lead { color:var(--ink-muted); margin:2px 0 14px; max-width:78ch; }
+h3 { font:600 13px/20px var(--font-ui); margin:18px 0 6px; }
+p + p { margin-top:8px; }
+ul.b { margin:6px 0 0 18px; display:grid; gap:4px; max-width:84ch; }
+.grid { display:grid; gap:12px; } @media (min-width:760px) { .grid.two { grid-template-columns:1fr 1fr; } .grid.three { grid-template-columns:repeat(3,1fr); } }
+.pad { padding:14px 16px; } .pad h3:first-child { margin-top:0; }
+.table-wrap { overflow-x:auto; }
+table { width:100%; border-collapse:collapse; min-width:620px; font-size:13px; }
+th { text-align:left; font:600 11px/16px var(--font-ui); text-transform:uppercase; letter-spacing:.05em; color:var(--ink-muted); background:var(--surface-1); padding:9px 12px; }
+td { padding:10px 12px; border-top:1px solid var(--border); vertical-align:top; }
+td:first-child { white-space:nowrap; font-weight:500; }
+pre { background:var(--surface-1); border:1px solid var(--border); border-radius:8px; padding:12px 14px; overflow-x:auto; font:400 12px/18px var(--font-mono); margin-top:8px; }
+.callout { border-left:3px solid var(--brand); background:var(--brand-subtle); padding:10px 14px; border-radius:0 8px 8px 0; margin-top:12px; font-size:13px; max-width:84ch; }
+.callout.warn { border-color:var(--partial); background:var(--partial-subtle); }
+.diagram { padding:10px; overflow-x:auto; }
+.diagram svg { width:100%; min-width:760px; height:auto; display:block; }
+.diagram .box { fill:var(--surface-1); stroke:var(--border-control); stroke-width:1.2; }
+.diagram .box.us { fill:var(--brand-subtle); stroke:var(--brand); }
+.diagram text { fill:var(--ink); font:500 12px var(--font-ui); } .diagram text.s { fill:var(--ink-muted); font-weight:400; font-size:11px; }
+.diagram .ln { stroke:var(--ink-muted); stroke-width:1.4; fill:none; marker-end:url(#ah); } .diagram .ln.d { stroke-dasharray:5 4; }
+.diagram marker path { fill:var(--ink-muted); }
+.slices { display:grid; gap:10px; }
+.slice { padding:14px 16px; display:grid; gap:4px; }
+.slice .h { display:flex; gap:10px; align-items:center; flex-wrap:wrap; font-weight:600; }
+.slice .num { font:600 11px/1 var(--font-mono); width:26px; height:26px; border-radius:50%; border:2px solid var(--brand); color:var(--brand); display:grid; place-items:center; }
+.slice p { color:var(--ink-muted); font-size:13px; max-width:84ch; } .slice p b { color:var(--ink); }
+.qs { list-style:none; display:grid; gap:8px; }
+.qs li { padding:12px 14px; display:flex; gap:10px; }
+.qs li::before { content:"?"; flex-shrink:0; display:grid; place-items:center; width:18px; height:18px; border-radius:50%; background:var(--partial-subtle); color:var(--partial); font:600 11px/1 var(--font-ui); margin-top:2px; }
+.qs .a { color:var(--ink-muted); font-size:12px; margin-top:2px; }
+footer { margin-top:40px; color:var(--ink-muted); font-size:12px; display:flex; flex-wrap:wrap; gap:6px 16px; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior:auto; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="project-plan.html">← Back to the plan</a>
+  <header class="top">
+    <div>
+      <h1>Automation service plan</h1>
+      <p>An n8n-style workflow builder for ProjectY (Step 18). A trigger starts a graph of nodes, every node returns data, runs are test or live, and the editor draws everything from what the backend sends.</p>
+    </div>
+    <button class="icon-btn" id="theme" type="button" aria-label="Switch theme"></button>
+  </header>
+
+  <div class="card status"><b>Status: planned, and the frontend prototype is built.</b> <a href="../prototype/m4/step18-automation/prototype.html">Open the prototype</a> (sign in with <code>priya@northwind.com</code> / <code>password123</code>, then Automation in the sidebar). The service itself is not built. Your answers to the earlier questions are applied below; a few new questions are in section 11. Each slice waits for your go-ahead.</div>
+
+  <nav class="toc" aria-label="Sections">
+    <a href="#decisions">1 Decisions</a><a href="#architecture">2 Architecture</a><a href="#ids">3 Node ids</a><a href="#data">4 Data model</a><a href="#catalog">5 Node catalog</a><a href="#engine">6 Execution</a><a href="#nodes">7 Expressions &amp; nodes</a><a href="#frontend">8 Frontend</a><a href="#security">9 Security</a><a href="#slices">10 Slices</a><a href="#questions">11 Open questions</a><a href="#verify">12 Verification</a>
+  </nav>
+
+  <section id="decisions">
+    <h2><span class="n">1</span>What we are building, and what is decided</h2>
+    <p class="lead">One new service plus one new micro-frontend. It fills Step 18 of the roadmap, which so far only described simple "if this changes, do that" rules.</p>
+    <div class="card table-wrap"><table>
+      <tr><th>Topic</th><th>Decision</th><th>Why</th></tr>
+      <tr><td>Backend</td><td>NestJS (TypeScript), service <code>automation-service</code>, port 8083</td><td>Your choice. Departs from the Spring Boot rule, so the same module rules are mirrored in TypeScript (see section 2).</td></tr>
+      <tr><td>Database</td><td>MongoDB</td><td>A workflow is one nested document, node output is variable JSON, and TTL indexes delete old runs by themselves. The 16 MB document limit is avoided because each node run is its own document. The alternative was Postgres with JSONB (no new infrastructure), but it is a worse fit for large nested output.</td></tr>
+      <tr><td>Frontend</td><td>Angular micro-frontend with Native Federation, repo <code>automation-frontend</code></td><td>Loaded by the existing <code>frontend/</code> shell at <code>/automation</code>, so login, portal and theme are shared.</td></tr>
+      <tr><td>Running workflows</td><td>BullMQ queue on Redis, separate worker processes</td><td>Runs survive restarts, workers scale on their own, retries and limits are built in. Running inside the API would lose runs on every deploy.</td></tr>
+      <tr><td>First triggers</td><td>Manual, Webhook, Schedule, ProjectY events (Kafka)</td><td>Your choice.</td></tr>
+      <tr><td>Where it lives</td><td>Its own module, like Projects and Tasks</td><td>Own sidebar item, pages and permissions. Other modules show the runs that belong to them (section 6).</td></tr>
+      <tr><td>First nodes</td><td>If/Else, JavaScript Code, HTTP Request</td><td>Split, Merge and Loop come later; the engine is built so they can be added without a rewrite.</td></tr>
+    </table></div>
+  </section>
+
+  <section id="architecture">
+    <h2><span class="n">2</span>Architecture at a glance</h2>
+    <p class="lead">The API takes requests and queues runs; workers run them. Both use the same image and the same database.</p>
+    <div class="card diagram">
+      <svg viewBox="0 0 880 370" role="img" aria-label="Browser to gateway to Automation API, queue in Redis, workers, MongoDB, Kafka, Platform and external systems">
+        <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z"/></marker></defs>
+        <rect class="box us" x="10" y="150" width="130" height="70" rx="8"/><text x="75" y="180" text-anchor="middle">Angular shell</text><text class="s" x="75" y="198" text-anchor="middle">+ automation remote</text>
+        <rect class="box" x="170" y="150" width="110" height="70" rx="8"/><text x="225" y="178" text-anchor="middle">Gateway</text><text class="s" x="225" y="195" text-anchor="middle">/api/automation</text><text class="s" x="225" y="209" text-anchor="middle">/webhook (public)</text>
+        <rect class="box us" x="330" y="50" width="150" height="70" rx="8"/><text x="405" y="80" text-anchor="middle">Automation API</text><text class="s" x="405" y="98" text-anchor="middle">catalog, workflows,</text><text class="s" x="405" y="111" text-anchor="middle">executions, progress</text>
+        <rect class="box us" x="330" y="250" width="150" height="70" rx="8"/><text x="405" y="280" text-anchor="middle">Workers</text><text class="s" x="405" y="298" text-anchor="middle">engine, nodes, schedule,</text><text class="s" x="405" y="311" text-anchor="middle">Kafka consumer</text>
+        <rect class="box" x="560" y="50" width="130" height="70" rx="8"/><text x="625" y="80" text-anchor="middle">MongoDB</text><text class="s" x="625" y="98" text-anchor="middle">workflows, executions,</text><text class="s" x="625" y="111" text-anchor="middle">node runs</text>
+        <rect class="box" x="560" y="150" width="130" height="70" rx="8"/><text x="625" y="178" text-anchor="middle">Redis</text><text class="s" x="625" y="195" text-anchor="middle">queue, live progress,</text><text class="s" x="625" y="209" text-anchor="middle">token denylist</text>
+        <rect class="box" x="560" y="250" width="130" height="70" rx="8"/><text x="625" y="280" text-anchor="middle">Kafka</text><text class="s" x="625" y="298" text-anchor="middle">ProjectY events</text><text class="s" x="625" y="311" text-anchor="middle">(task, project, member)</text>
+        <rect class="box" x="740" y="50" width="130" height="70" rx="8"/><text x="805" y="80" text-anchor="middle">Platform</text><text class="s" x="805" y="98" text-anchor="middle">token keys (JWKS)</text><text class="s" x="805" y="111" text-anchor="middle">member events</text>
+        <rect class="box" x="740" y="250" width="130" height="70" rx="8"/><text x="805" y="280" text-anchor="middle">Other systems</text><text class="s" x="805" y="298" text-anchor="middle">called by the HTTP node,</text><text class="s" x="805" y="311" text-anchor="middle">call our webhooks</text>
+        <path class="ln" d="M140 185H170"/><path class="ln" d="M280 170 330 100"/>
+        <path class="ln" d="M480 85H560"/><path class="ln" d="M480 110 560 170"/>
+        <path class="ln" d="M560 200 480 265"/><path class="ln" d="M480 255 560 110"/>
+        <path class="ln" d="M560 285H480"/>
+        <path class="ln d" d="M405 50V20H805V50"/><text class="s" x="560" y="14" text-anchor="middle">verify the login token with Platform's public keys</text>
+        <path class="ln d" d="M405 320V348H805V320"/><text class="s" x="560" y="364" text-anchor="middle">HTTP node calls (blocked from private addresses)</text>
+      </svg>
+    </div>
+    <div class="grid two" style="margin-top:12px">
+      <div class="card pad"><h3>Same module rules as the Spring services</h3>
+        <ul class="b"><li>Folders <code>src/modules/{module}/api</code> and <code>internal</code>, plus <code>src/common</code> and <code>src/external</code>.</li><li><code>api/</code> holds only interfaces and DTOs; other modules call only <code>api/</code>.</li><li>Constructor injection only; constants only in <code>{Module}Constants</code>.</li><li>A lint rule forbids importing another module's <code>internal/</code> (replaces the grep check).</li><li>Modules: <code>node-catalog</code>, <code>workflow</code>, <code>execution</code>, <code>trigger</code>, <code>expression</code>, <code>credential</code>, <code>member-access</code>.</li></ul></div>
+      <div class="card pad"><h3>What is reused from Platform and Work</h3>
+        <ul class="b"><li><b>Login:</b> same RS256 token, checked against Platform's JWKS, issuer and audience <code>projecty-api</code>; the admin-console token is refused; a session on the Redis denylist is refused.</li><li><b>Portal:</b> <code>X-Portal-Id</code> must be in the token's portals; every document has <code>portalId</code> and a mandatory plugin adds it to every query; another portal's record is 404.</li><li><b>Permissions:</b> kept from <code>projecty.member</code> events, like Work. New names <code>AUTOMATION_VIEW</code>, <code>AUTOMATION_MANAGE</code>, <code>AUTOMATION_EXECUTE</code> are added in Platform with a Flyway insert.</li><li><b>Responses:</b> same <code>{success, data}</code> / <code>{success:false, error:{code,message}}</code> envelope.</li><li><b>Events:</b> own Kafka consumer group, de-dupe by <code>eventId</code> (rules in <a href="07-events.md">07-events.md</a>).</li></ul></div>
+    </div>
+    <div class="callout warn"><b>Check before building:</b> BullMQ needs Redis set to never evict keys (<code>maxmemory-policy noeviction</code>). The same Redis also holds the login denylist, so the current Redis settings in <code>compose.yaml</code> and <code>k8s/base/redis</code> must be checked first.</div>
+  </section>
+
+  <section id="ids">
+    <h2><span class="n">3</span>Node ids: master uid and instance uid</h2>
+    <p class="lead">Two different ids, as you asked.</p>
+    <div class="grid two">
+      <div class="card pad"><h3>Master node uid (the node type)</h3><p>A stable id written in code, for example <code>projecty.flow.if</code>, <code>projecty.code.js</code>, <code>projecty.network.http</code>, <code>projecty.trigger.webhook</code>, plus an integer <code>typeVersion</code>. Saved workflows keep the version they were built with, so changing a node later never breaks them.</p></div>
+      <div class="card pad"><h3>Node uid (the node inside one workflow)</h3><p>A UUID, unique within the workflow and never changed by renaming. The editor may create it (it needs it to draw connections before the first save); the server checks the format and uniqueness. Copy and paste or duplicate gives the node a new uid. Connections and stored run data use only this uid.</p></div>
+    </div>
+    <p>Each node also has a <b>name</b>, unique in the workflow, which is what expressions use (<code>$.getLatestNodeData("HTTP Request")</code>). Renaming a node rewrites those references in the editor and again on the server when saving. <code>$.getNodeData(uid)</code> is also available for references that never break.</p>
+  </section>
+
+  <section id="data">
+    <h2><span class="n">4</span>Data model (MongoDB)</h2>
+    <p class="lead">Every collection has <code>portalId</code> and every index starts with it.</p>
+    <div class="card table-wrap"><table>
+      <tr><th>Collection</th><th>What it holds</th></tr>
+      <tr><td>workflows</td><td>The draft: name, status (draft or active), how long to keep test and live executions, <code>nodes[]</code> (uid, master uid + version, name, position, parameters, settings), <code>connections</code> (from uid, output, to uid, input), a <code>revision</code> number so two editors cannot overwrite each other, the active version, who changed it, soft delete.</td></tr>
+      <tr><td>workflow_versions</td><td>An unchangeable copy made each time you publish. Live runs only ever use one of these.</td></tr>
+      <tr><td>executions</td><td>One per run: workflow, version (or a copy of the draft for test runs), <code>mode</code> test or live, status (queued, running, success, error, canceled), what started it, times, error, <code>module</code> and <code>subject</code> (see section 6), and <code>expiresAt</code> (empty when kept forever) so MongoDB deletes it after the retention time chosen on the workflow.</td></tr>
+      <tr><td>execution_node_runs</td><td><b>One document per node run</b>: execution, node uid, master uid, run number, status, times, where its input came from, the JSON object it received, the JSON object returned on each output, the values it used after expressions were resolved, error, console output. Outputs over about 4 MB go to GridFS and the document keeps a reference. Secrets are removed before saving. Clicking a node in the UI reads just these documents.</td></tr>
+      <tr><td>webhooks</td><td>Test and live addresses: workflow, node uid, mode, a random hard-to-guess path (unique), method.</td></tr>
+      <tr><td>credentials</td><td>Logins for other systems, encrypted (AES-GCM, key from the environment). Never sent back to the UI.</td></tr>
+      <tr><td>member_access, processed_events</td><td>Permissions copied from Platform events, and a short-lived list of Kafka events already handled.</td></tr>
+    </table></div>
+    <div class="callout">MongoDB transactions and change streams need a replica set: a one-node replica set locally, a managed or three-member set in production.</div>
+  </section>
+
+  <section id="catalog">
+    <h2><span class="n">5</span>The backend sends the nodes, the UI only draws them</h2>
+    <p class="lead">No node name, field, label or option list is written in the Angular code. Adding a node is a backend change only.</p>
+    <div class="grid two">
+      <div class="card pad"><h3>What the API returns</h3>
+        <ul class="b"><li><code>GET /api/automation/node-types</code> and <code>/{typeUid}?version=</code>.</li><li>Per node: master uid, version, display name, group (trigger, flow, code, network), description, icon, input and output ports (If/Else has <code>true</code> and <code>false</code>), supported settings, and <b>properties</b>: the fields it accepts.</li><li>Also from the backend: the expression helper list for autocomplete, and, for a chosen node, what earlier nodes can offer (with sample data from the last test run).</li><li><code>POST /workflows/{id}/validate</code>: the server checks the workflow (one trigger, no loose ports, required fields, no cycles, unique names) and the UI only shows the result.</li></ul></div>
+      <div class="card pad"><h3>The fixed vocabulary the UI knows</h3><p>The UI has one renderer per <i>field type</i>, not per node: <code>string</code>, <code>number</code>, <code>boolean</code>, <code>options</code>, <code>multiOptions</code>, <code>json</code>, <code>code</code>, <code>keyValueList</code>, <code>collection</code>, <code>fixedCollection</code>, <code>conditions</code>, <code>dateTime</code>.</p><p>Fields can show or hide depending on other fields (for example a body field only for POST), and can allow expressions. The UI changes only when a brand-new field <i>type</i> is invented.</p></div>
+    </div>
+    <h3>Example: what the HTTP Request node looks like on the wire (shortened)</h3>
+<pre>{
+  "typeUid": "projecty.network.http", "typeVersion": 1,
+  "displayName": "HTTP Request", "group": "network",
+  "inputs": ["main"], "outputs": ["main"],
+  "properties": [
+    { "name": "method", "type": "options", "required": true, "default": "GET",
+      "options": ["GET","POST","PUT","PATCH","DELETE","HEAD","OPTIONS"] },
+    { "name": "url", "type": "string", "required": true, "expressionAllowed": true },
+    { "name": "headers", "type": "keyValueList", "expressionAllowed": true },
+    { "name": "bodyType", "type": "options", "options": ["none","json","form","raw"],
+      "displayOptions": { "show": { "method": ["POST","PUT","PATCH","DELETE"] } } },
+    { "name": "body", "type": "json", "expressionAllowed": true,
+      "displayOptions": { "show": { "bodyType": ["json"] } } },
+    { "name": "timeoutMs", "type": "number", "default": 30000, "validation": { "min": 1, "max": 120000 } }
+  ]
+}</pre>
+  </section>
+
+  <section id="engine">
+    <h2><span class="n">6</span>How a run works: test and live</h2>
+    <p class="lead">Each node receives <b>one JSON object</b> from the node before it and returns <b>one JSON object</b> on each output. A node that returns nothing on an output does not start what is connected to it (If / Else sends the data down true <i>or</i> false). Several connections out of one output are <b>parallel branches</b>: they run at the same time, which is what Split will build on.</p>
+    <div class="grid two">
+      <div class="card pad"><h3>Flow of one run</h3><ol class="b" style="list-style:decimal"><li>The API (or a trigger) creates an <code>executions</code> record and queues a job.</li><li>A worker loads the workflow and walks it from the trigger node.</li><li>After each node finishes, its result is saved as its own <code>execution_node_runs</code> document.</li><li>Progress goes through Redis to the API and to the browser as live events (SSE), so the editor lights up node by node.</li><li>Limits stop runaway runs: total time, number of node runs, size of data per node and per run.</li></ol>
+        <p style="margin-top:8px;color:var(--ink-muted);font-size:12px">If a worker dies mid-run, the run is marked <i>error: interrupted</i>. Resuming it is a later improvement.</p></div>
+      <div class="card pad"><h3>Settings on every node</h3><ul class="b"><li>Disabled (skip this node).</li><li>Retry on failure: how many tries and how long to wait.</li><li>On error: stop the run, continue with the next node, or continue through a separate error output.</li><li>Always output data, even when empty.</li></ul></div>
+    </div>
+    <div class="card table-wrap" style="margin-top:12px"><table>
+      <tr><th></th><th>Test execution</th><th>Live execution</th></tr>
+      <tr><td>Purpose</td><td>Build and debug in the editor</td><td>The published workflow doing real work</td></tr>
+      <tr><td>Runs which workflow</td><td>The current draft, even if unsaved or unpublished</td><td>Only the published version, fixed at publish time</td></tr>
+      <tr><td>Started by</td><td>"Run" button, "run up to this node", or a one-time wait on a <b>test webhook address</b> (open for about 2 minutes)</td><td>The live webhook address, the schedule, or a ProjectY event</td></tr>
+      <tr><td>Stored as</td><td><code>mode = test</code>. Kept 7 days by default.</td><td><code>mode = live</code>. Kept 30 days by default.</td></tr>
+      <tr><td>How long kept</td><td colspan="2">Chosen per workflow, separately for test and live: 1 day, 7 days, 30 days, 90 days, 1 year or <b>Keep forever</b>. A change applies to runs that start afterwards. Keeping forever grows storage, so a portal-wide maximum is one of the open questions.</td></tr>
+      <tr><td>Side effects</td><td>Real: the HTTP node really calls the other system (same as n8n)</td><td>Real</td></tr>
+    </table></div>
+    <h3>Triggers</h3>
+    <ul class="b"><li><b>Manual:</b> the Run button; used for test runs.</li><li><b>Webhook:</b> public address with a random path; optional header or basic-auth check; rate limited; the portal comes from the stored webhook record, not from the caller.</li><li><b>Schedule:</b> cron with a time zone, fired by the queue's scheduler so it runs once even with several replicas.</li><li><b>ProjectY event:</b> a Kafka consumer, filtered by event type and optional conditions. Each run carries a correlation id and a depth counter; chains stop at depth 5 (rule AUT-BR-03). Note <code>TaskUpdated</code> only lists which fields changed, so a workflow that needs values has to read the task from Work.</li><li>A workflow has <b>exactly one trigger</b> in the first version.</li></ul>
+    <h3>Runs inside each ProjectY module</h3>
+    <ul class="b"><li>Only the <b>trigger node</b> decides which module a run belongs to. ProjectY events are <b>one trigger node per module</b>: Task Event, Project Event and User Event. Each node belongs to a module, and the backend sends that with the node type, so the UI does not hard-code it. The node lists its own events (Task Event: created, updated, status changed, closed, comment added).</li>
+      <li>Each execution stores <code>module</code> (empty for Webhook, Schedule and Manual triggers) and <code>subject</code> (the record the event was about: type, id, key, event name). Indexed by portal, module and start time.</li>
+      <li>Each module gets an <b>Automation</b> tab (Tasks and Projects in the prototype) listing those runs, <b>newest first</b>. Live runs show by default, with a switch for test runs. A row opens the full execution; the back link returns to the module.</li>
+      <li>The same list can narrow to one record (one task, one project) because of <code>subject</code>. The API supports it; whether to show it on the task and project pages is an open question.</li>
+      <li>A user needs <code>AUTOMATION_VIEW</code> to see the tab. Any later module only needs a module id in the catalog and the same list component.</li></ul>
+  </section>
+
+  <section id="nodes">
+    <h2><span class="n">7</span>Expressions and the first nodes</h2>
+    <h3>Expressions</h3>
+    <p>Any field marked "expression allowed" accepts <code>{{ ... }}</code>. The helper <code>$</code> gives access to earlier nodes:</p>
+<pre>{{ $.getLatestNodeData("HTTP Request").data.data }}</pre>
+    <p>This works the same for <b>every</b> node. Each node returns one JSON object; <code>getLatestNodeData(name)</code> returns <code>{ uid, name, runIndex, status, data }</code>, where <code>data</code> is that object from the latest run of the node. So <code>.data.data</code> is simply the field called <code>data</code> inside it (the HTTP node returns <code>statusCode</code>, <code>headers</code> and <code>data</code>), and a Code node that returns <code>{ total: 3 }</code> is read with <code>.data.total</code>. Also available: <code>$.getNodeData(uid)</code>, <code>$.input</code> (what this node received), <code>$.workflow</code>, <code>$.execution</code>, <code>$.now</code>.</p>
+    <p>Expressions are <b>not</b> run with <code>eval</code>. They are parsed into a tree and evaluated by a small interpreter that only allows property access, operators, conditions and a list of safe helper functions, with time and size limits.</p>
+    <div class="grid three" style="margin-top:12px">
+      <div class="card pad"><h3>If / Else</h3><p>Groups of conditions joined by AND or OR. Types: text, number, true/false, date, "exists". Outputs: <code>true</code> and <code>false</code>.</p></div>
+      <div class="card pad"><h3>Code (JavaScript)</h3><p>Gets the previous node's JSON object as <code>input</code> and returns a JSON object. Runs inside <code>isolated-vm</code> in the worker with a memory and time limit, no <code>require</code>, no network, no file access. <code>console.log</code> output is saved with the node run.</p></div>
+      <div class="card pad"><h3>HTTP Request</h3><p>GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS. URL, query, headers, body (JSON, form, raw), authentication through saved credentials, timeout, redirect limit, response size cap.</p></div>
+    </div>
+    <div class="callout warn"><b>The HTTP node can reach the cluster from inside.</b> So it must refuse loopback, private and link-local addresses (including the cloud metadata address 169.254.169.254) and cluster service names such as <code>platform-service</code>. It resolves the name first and connects to that exact address, so a name that changes its answer cannot sneak through. Deployments can allow specific hosts.</div>
+    <p style="margin-top:12px"><b>Later:</b> Split (builds on parallel branches), Merge (wait for all branches), Loop (a loop-back connection; cycles are allowed only through the Loop node), and ProjectY action nodes such as "create task". Until Merge exists, a node can take data from one node only; the editor refuses a second input and explains why.</p>
+  </section>
+
+  <section id="frontend">
+    <h2><span class="n">8</span>Frontend: Angular micro-frontend</h2>
+    <div class="grid two">
+      <div class="card pad"><h3>Wiring</h3><ul class="b"><li><code>frontend/</code> becomes the federation host and adds the route <code>/automation</code>.</li><li><code>automation-frontend/</code> is the remote. It gets the login token, portal id and theme from the shell.</li><li>There is no federation setup in either app today, so the first spike is to confirm the package and version for the Angular version in use.</li></ul></div>
+      <div class="card pad"><h3>Screens</h3><ul class="b"><li><b>Workflow list</b> and <b>Executions</b> (all runs), as tabs of the Automation module.</li><li><b>Editor:</b> canvas, node palette, a settings panel drawn from the catalog, expression editor, validation badges, undo and redo, automatic draft saving with a clear message when someone else saved first.</li><li><b>Executions:</b> filter by test or live, status and workflow.</li><li><b>Execution detail:</b> the graph with each node's status; click a node to see its input and output as JSON or a table. Nodes that did not run are dimmed.</li><li><b>Automation tab</b> inside Tasks and Projects.</li><li><b>Node details</b> (double-click a node, or press Enter): full screen. Input on the left with a dropdown of <b>every earlier node</b>, Parameters and Settings in the middle, Output on the right, and the node's uid and type shown. Click a value on the left to insert it into the field you are editing (as an expression, or as plain JavaScript in the code editor). Previous and next buttons (and Alt+Left / Alt+Right) move along the connections; a node with several next nodes shows a menu.</li><li><b>Tidy up</b> button: arranges the nodes left to right, one column per step, with branches stacked in the order of the outputs. It can be undone.</li><li><b>Code editor</b>: the Code node's field has an expand button that opens a full-screen editor with line numbers, colours, auto-indent, auto-close, Tab, Ctrl+/ and Ctrl+Enter to execute, with the Input and Output panes beside it.</li></ul></div>
+    </div>
+    <p style="margin-top:10px">Proposed building blocks, to be confirmed in a short spike: an Angular-native canvas library (Foblex Flow or ngx-vflow) and CodeMirror 6 for the code and expression fields. State uses Angular signals. Design reference: n8n for the canvas and the input/output node view. The Zuper screens are not needed; the plan continues as it is. The prototype is in <code>prototype/m4/step18-automation</code>: it copies the Step 6 prototype and adds the module, with a mock backend (<code>js/automation/</code>: catalog, engine, api) that the screens call like the real API.</p>
+  </section>
+
+  <section id="security">
+    <h2><span class="n">9</span>Security and operations</h2>
+    <div class="grid two">
+      <div class="card pad"><h3>Security</h3><ul class="b"><li>Portal isolation enforced in one place, not remembered in each query.</li><li>Stored logins encrypted; secrets and the <code>Authorization</code> header removed from saved run data and logs.</li><li>Code node and expressions are sandboxed with limits.</li><li>HTTP node cannot reach private addresses.</li><li>Webhooks: unguessable path, optional auth, rate limit, body size limit.</li><li>Publish and delete are written to the audit log.</li></ul></div>
+      <div class="card pad"><h3>Operations</h3><ul class="b"><li>Health endpoints for Kubernetes.</li><li>Logs carry the execution id and portal id.</li><li>Metrics: queue length, run time, failures.</li><li>API and workers are separate Deployments from one image; workers scale on load.</li><li>Gateway: <code>/api/automation</code> to the API and a public <code>/webhook</code> route.</li><li>MongoDB StatefulSet pinned to the storage node, like Postgres and Kafka; CI publishes the image like the other services.</li></ul></div>
+    </div>
+    <h3>Deliberately left for later</h3>
+    <ul class="b"><li><b>Calling Work as the system user "Automation".</b> Needed only for ProjectY action nodes, and needs a way for a service to get a token. The first version only <i>reads</i> events.</li><li>Resuming runs interrupted by a crash.</li><li>Blueprints, checklists and SLA from Step 18 are not part of this plan yet.</li></ul>
+  </section>
+
+  <section id="slices">
+    <h2><span class="n">10</span>Delivery slices</h2>
+    <p class="lead">Each slice ends with something you can run and click. Each is explained first and waits for your go-ahead.</p>
+    <div class="slices">
+      <div class="card slice"><div class="h"><span class="num">0</span>Foundation</div><p><b>Includes:</b> the two repos, NestJS skeleton, login and portal checks, response envelope, portal-isolation plugin, MongoDB and Redis connections, health endpoint, compose entries, CI, Kubernetes folder and gateway routes, and the new permissions in Platform.</p><p><b>You can see:</b> the service starts, rejects a bad token, and accepts a good one.</p></div>
+      <div class="card slice"><div class="h"><span class="num">1</span>Node catalog and the micro-frontend shell</div><p><b>Includes:</b> node registry, the catalog endpoints, definitions (not behaviour yet) for the triggers, If/Else, Code and HTTP; the federation host and remote; the workflow list page.</p><p><b>You can see:</b> /automation opens inside the app and lists nodes that exist only in the backend.</p></div>
+      <div class="card slice"><div class="h"><span class="num">2</span>Workflows and the editor</div><p><b>Includes:</b> workflow and version API, validation, publish; canvas, palette, settings forms drawn from the catalog, draft saving.</p><p><b>You can see:</b> build, save and publish a workflow with nodes and connections.</p></div>
+      <div class="card slice"><div class="h"><span class="num">3</span>Engine and test executions</div><p><b>Includes:</b> queue and workers, the run engine, expressions, working If/Else, Code and HTTP nodes, node-run storage, live progress, the node data viewer, manual trigger.</p><p><b>You can see:</b> press Run, watch nodes light up, click a node to see what went in and out.</p></div>
+      <div class="card slice"><div class="h"><span class="num">4</span>Live executions and all triggers</div><p><b>Includes:</b> test and live webhooks, publishing arms triggers (unpublishing disarms them), the executions list with filters, retention, schedule trigger, ProjectY event trigger with the depth guard.</p><p><b>You can see:</b> call a live webhook and get a live execution; create a task and a workflow starts.</p></div>
+      <div class="card slice"><div class="h"><span class="num">5</span>Hardening</div><p><b>Includes:</b> credentials, retry and on-error settings, limits, rate limits, metrics, autoscaling, run-books.</p></div>
+      <div class="card slice"><div class="h"><span class="num">6</span>Split, Merge, Loop <span class="chip">later</span></div><p><b>Includes:</b> the three nodes, and ProjectY action nodes once services can authenticate to each other.</p></div>
+    </div>
+  </section>
+
+  <section id="questions">
+    <h2><span class="n">11</span>Open questions</h2>
+    <p class="lead">Each has a default I will use unless you say otherwise.</p>
+    <ul class="qs">
+      <li><div><b>Should test runs be hidden from the module lists completely?</b><div class="a">Default: module lists show live runs, with an "Include test runs" switch.</div></div></li>
+      <li><div><b>Should a task or project page also show the runs for that one record?</b><div class="a">Default: not yet. The API supports it (<code>subject</code>), so it is a small addition.</div></div></li>
+      <li><div><b>Should an admin be able to cap "Keep forever"?</b><div class="a">Default: no cap. A portal-wide maximum can be added in Settings later because forever grows storage.</div></div></li>
+    </ul>
+    <h3>Answered</h3>
+    <ul class="b"><li><b>What <code>getLatestNodeData(...).data</code> returns:</b> each node returns one JSON object, read the same way for every node (section 7).</li><li><b>Split:</b> parallel branches (section 6).</li><li><b>Test runs call outside systems:</b> yes.</li><li><b>Retention:</b> chosen per workflow, up to forever (section 6).</li><li><b>Prototype first:</b> built.</li><li><b>Zuper screens:</b> not needed, continue with this plan.</li></ul>
+  </section>
+
+  <section id="verify">
+    <h2><span class="n">12</span>How each slice is checked</h2>
+    <ul class="b">
+      <li>Start MongoDB, Redis and the rest with Docker Compose, run the API and a worker, and check the endpoints with curl.</li>
+      <li>End to end in the browser: build Manual → HTTP → If → Code, run a test, click each node and compare its input and output; publish, call the live webhook, see a live execution; unpublish and see the webhook return 404.</li>
+      <li>Safety checks by hand: the HTTP node is blocked from <code>http://169.254.169.254</code> and <code>http://platform-service:8081</code>; the Code node cannot reach <code>require</code> or the network; another portal's workflow id returns 404; an admin-console token is refused.</li>
+      <li>An automation section is added to <code>k8s/verify.sh</code> as a smoke check. No new unit-test suites are written unless you ask; existing suites still run.</li>
+      <li>Last, a search for rule violations: no <code>internal</code> imports across modules, nothing injectable in <code>api/</code>, no field injection.</li>
+    </ul>
+  </section>
+
+  <footer><span>Written 2026-12-06</span><a href="project-plan.html">Back to the plan</a><a href="project-plan.html#step-18">Step 18 in the plan</a><a href="requirements/18-automation.md">Automation requirements</a><a href="07-events.md">Events</a></footer>
+</div>
+<script>
+const SUN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>';
+const MOON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>';
+const btn = document.getElementById('theme');
+const isDark = () => (document.documentElement.getAttribute('data-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark';
+function paint() { btn.innerHTML = isDark() ? SUN : MOON; btn.setAttribute('aria-label', isDark() ? 'Switch to light theme' : 'Switch to dark theme'); }
+btn.addEventListener('click', () => { const next = isDark() ? 'light' : 'dark'; document.documentElement.setAttribute('data-theme', next); try { localStorage.setItem('py-theme', next); } catch (e) {} paint(); });
+paint();
+</script>
+</body>
+</html>

@@ -1,0 +1,212 @@
+/* M4 · Step 18 · Automation. Builds on the shell, .users-page / .projects-page panels and the tokens. Prefix: ax- (screens), axc/axn/axe (canvas), axf (fields), ndv (node details). */
+.content--bleed { padding: 0 !important; max-width: none !important; height: calc(100vh - 56px); overflow: hidden; }
+.ax-i { flex-shrink: 0; vertical-align: -3px; }
+.ax-dim { color: var(--py-ink-muted); } .ax-sub { display: block; color: var(--py-ink-muted); font-size: 12px; margin-top: 2px; }
+.ax-key { display: inline-block; margin-left: 8px; font: 500 11px/16px var(--py-font-mono); color: var(--py-ink-muted); background: var(--py-surface-2); padding: 0 6px; border-radius: 4px; }
+.ax-fail { display: block; color: var(--py-status-blocked); font-size: 11px; margin-top: 2px; }
+.nowrap { white-space: nowrap; }
+
+/* chips */
+.ax-chip { display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; border-radius: 99px; font: 600 11px/1 var(--py-font-ui); border: 1px solid var(--py-border); background: var(--py-surface-1); color: var(--py-ink-muted); white-space: nowrap; }
+.ax-chip i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.ax-chip--ok { color: var(--py-status-done); border-color: color-mix(in srgb, var(--py-status-done) 35%, transparent); background: color-mix(in srgb, var(--py-status-done) 9%, transparent); }
+.ax-chip--bad { color: var(--py-status-blocked); border-color: color-mix(in srgb, var(--py-status-blocked) 35%, transparent); background: color-mix(in srgb, var(--py-status-blocked) 9%, transparent); }
+.ax-chip--run { color: var(--py-brand); border-color: color-mix(in srgb, var(--py-brand) 35%, transparent); background: var(--py-brand-subtle); }
+.ax-chip--warn { color: var(--py-status-review); border-color: color-mix(in srgb, var(--py-status-review) 35%, transparent); background: color-mix(in srgb, var(--py-status-review) 10%, transparent); }
+.ax-chip--live { color: #fff; background: #B45309; border-color: transparent; } :root[data-theme="dark"] .ax-chip--live { color: #14161A; background: #FFB547; }
+.ax-chip--test { color: var(--py-ink-muted); background: var(--py-surface-2); border-style: dashed; }
+.ax-chip--idle i { background: var(--py-border-control); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .ax-chip--live { color: #14161A; background: #FFB547; } }
+
+/* node icon tile */
+.ax-ico { display: inline-grid; place-items: center; border-radius: 9px; background: color-mix(in srgb, var(--c) 14%, var(--py-surface-0)); color: var(--c); flex-shrink: 0; border: 1px solid color-mix(in srgb, var(--c) 30%, transparent); }
+.ax-trig { display: inline-flex; align-items: center; gap: 8px; }
+
+/* tables and lists */
+.auto-page .ptabs { margin-bottom: 14px; }
+.ax-t { width: 100%; border-collapse: collapse; min-width: 720px; }
+.ax-t th { text-align: left; font: 600 11px/16px var(--py-font-ui); text-transform: uppercase; letter-spacing: .05em; color: var(--py-ink-muted); padding: 8px 12px; border-bottom: 1px solid var(--py-border); }
+.ax-t td { padding: 10px 12px; border-bottom: 1px solid var(--py-border); vertical-align: middle; }
+.ax-t tr.click { cursor: pointer; } .ax-t tr.click:hover td { background: var(--py-surface-1); }
+.ax-more { width: 44px; text-align: right; }
+.ax-empty { text-align: center; padding: 44px 16px; color: var(--py-ink-muted); } .ax-empty h3 { font: 600 15px/22px var(--py-font-ui); color: var(--py-ink); margin-bottom: 4px; } .ax-empty p { max-width: 52ch; margin: 0 auto 14px; }
+.ax-empty-s { color: var(--py-ink-muted); font-size: 13px; padding: 16px 4px; }
+.ax-seg { display: inline-flex; border: 1px solid var(--py-border-control); border-radius: 7px; overflow: hidden; }
+.ax-seg button { height: 30px; padding: 0 12px; background: var(--py-surface-0); border: 0; cursor: pointer; font: 500 13px/18px var(--py-font-ui); color: var(--py-ink-muted); } .ax-seg button + button { border-left: 1px solid var(--py-border-control); }
+.ax-seg button.on { background: var(--py-brand-subtle); color: var(--py-brand); }
+.ax-check { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
+.ax-mr-h { display: flex; gap: 16px; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; padding: 14px 16px 6px; } .ax-mr-h h2 { font: 600 15px/22px var(--py-font-ui); } .ax-mr-h p { color: var(--py-ink-muted); font-size: 13px; max-width: 62ch; }
+.ax-mr-r { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; } .ax-mr .table-wrap { margin-top: 8px; }
+
+/* menus, toasts, dialogs, popovers */
+.ax-menu, .ax-pop { position: fixed; z-index: 70; background: var(--py-surface-0); border: 1px solid var(--py-border); border-radius: 10px; box-shadow: var(--py-shadow-lg); }
+.ax-menu { min-width: 170px; padding: 4px; } .ax-menu button { display: block; width: 100%; text-align: left; padding: 7px 10px; border: 0; background: none; border-radius: 6px; cursor: pointer; font: 500 13px/18px var(--py-font-ui); color: var(--py-ink); }
+.ax-menu button:hover { background: var(--py-surface-2); } .ax-menu .danger { color: var(--py-status-blocked); }
+.ax-pop { width: 380px; max-width: calc(100vw - 24px); padding: 14px 16px; max-height: 70vh; overflow: auto; } .ax-pop h3 { font: 600 14px/20px var(--py-font-ui); margin-bottom: 6px; }
+.ax-pop-f { display: grid; gap: 4px; margin-top: 10px; font: 500 13px/18px var(--py-font-ui); }
+#ax-toasts { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); display: grid; gap: 8px; z-index: 90; justify-items: center; }
+.ax-toast { background: #26262b; color: #f5f5f7; padding: 9px 16px; border-radius: 9px; box-shadow: var(--py-shadow-lg); font: 500 13px/18px var(--py-font-ui); max-width: min(560px, 92vw); } .ax-toast.err { background: var(--py-status-blocked); color: #fff; }
+.ax-modal { position: fixed; inset: 0; background: rgba(12,16,24,.45); display: grid; place-items: center; z-index: 75; padding: 16px; }
+.ax-dialog { width: min(440px, 100%); background: var(--py-surface-0); border: 1px solid var(--py-border); border-radius: 12px; padding: 20px; box-shadow: var(--py-shadow-lg); } .ax-dialog h2 { font: 600 17px/24px var(--py-font-ui); margin-bottom: 6px; } .ax-dialog p { color: var(--py-ink-muted); font-size: 13px; }
+.ax-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+.ax-hint { color: var(--py-ink-muted); font-size: 12px; margin-top: 6px; }
+.ax-linkbtn { background: none; border: 0; color: var(--py-brand); cursor: pointer; font: 600 13px/18px var(--py-font-ui); padding: 0; text-decoration: underline; }
+.ax-spin { width: 12px; height: 12px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; display: inline-block; animation: py-spin .7s linear infinite; }
+
+/* editor frame */
+.ax-editor, .ax-ex { height: 100%; display: flex; flex-direction: column; background: var(--py-surface-1); }
+.ax-eh { display: flex; align-items: center; gap: 12px; padding: 10px 20px; background: var(--py-surface-0); border-bottom: 1px solid var(--py-border); flex-wrap: wrap; }
+.ax-back { display: inline-flex; align-items: center; gap: 6px; font: 500 13px/18px var(--py-font-ui); color: var(--py-ink-muted); text-decoration: none; } .ax-back:hover { color: var(--py-ink); }
+.ax-wfname { height: 32px; min-width: 200px; max-width: 360px; flex: 1 1 200px; border: 1px solid transparent; border-radius: 6px; padding: 0 8px; font: 600 15px/22px var(--py-font-ui); background: transparent; color: var(--py-ink); } .ax-wfname:hover:not(:disabled) { border-color: var(--py-border); } .ax-wfname:focus { border-color: var(--py-brand); outline: 0; background: var(--py-surface-0); }
+.ax-eh-r { margin-left: auto; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.ax-save { font-size: 12px; color: var(--py-ink-muted); min-width: 92px; text-align: right; } .ax-save.bad { color: var(--py-status-blocked); font-weight: 600; }
+#problems.has { color: var(--py-status-blocked); border-color: var(--py-status-blocked); }
+.ax-etabs { margin: 0; padding: 0 20px; background: var(--py-surface-0); }
+.ax-ebody { position: relative; flex: 1; min-height: 0; }
+.ax-etab2 { flex: 1; overflow: auto; padding: 20px; }
+.ax-canvas { position: absolute; inset: 0; }
+.ax-addbtn { position: absolute; top: 14px; right: 14px; z-index: 4; display: flex; gap: 8px; align-items: center; } .ax-dbl { font-size: 12px; color: var(--py-ink-muted); background: var(--py-surface-0); border: 1px solid var(--py-border); border-radius: 99px; padding: 3px 10px; margin-right: 4px; }
+.ax-prob { list-style: none; display: grid; gap: 2px; } .ax-prob button { display: flex; gap: 8px; align-items: flex-start; text-align: left; width: 100%; background: none; border: 0; padding: 6px 4px; border-radius: 6px; cursor: pointer; font: 400 13px/18px var(--py-font-ui); color: var(--py-ink); } .ax-prob button:hover:not(:disabled) { background: var(--py-surface-2); }
+.ax-prob .error svg { color: var(--py-status-blocked); } .ax-prob .warning svg { color: var(--py-status-review); }
+.ax-runbar { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 4; display: grid; gap: 10px; justify-items: center; width: min(720px, calc(100% - 32px)); pointer-events: none; } .ax-runbar > * { pointer-events: auto; }
+.ax-runrow { display: flex; gap: 10px; align-items: center; } .ax-exec { height: 38px; padding: 0 18px; box-shadow: var(--py-shadow-md); } .ax-running { display: inline-flex; gap: 8px; align-items: center; font: 500 13px/18px var(--py-font-ui); background: var(--py-surface-0); border: 1px solid var(--py-border); border-radius: 8px; padding: 8px 12px; }
+.ax-banner { display: flex; gap: 10px; align-items: center; width: 100%; background: var(--py-surface-0); border: 1px solid var(--py-border); border-left-width: 4px; border-radius: 8px; padding: 10px 12px; box-shadow: var(--py-shadow-md); font-size: 13px; } .ax-banner.ok { border-left-color: var(--py-status-done); } .ax-banner.bad { border-left-color: var(--py-status-blocked); } .ax-banner > span { flex: 1; }
+.ax-x { background: none; border: 0; cursor: pointer; color: var(--py-ink-muted); padding: 2px; }
+.ax-listen { display: flex; gap: 16px; align-items: center; justify-content: space-between; width: 100%; background: var(--py-surface-0); border: 1px solid var(--py-brand); border-radius: 10px; padding: 14px 16px; box-shadow: var(--py-shadow-lg); } .ax-listen p { color: var(--py-ink-muted); font-size: 12px; margin: 2px 0 8px; } .ax-listen-b { display: grid; gap: 8px; }
+.ax-url { display: flex; align-items: center; gap: 4px; background: var(--py-surface-1); border-radius: 6px; padding: 2px 4px 2px 10px; } .ax-url code { font: 400 12px/18px var(--py-font-mono); overflow-wrap: anywhere; }
+
+/* palette */
+.ax-palette { position: absolute; top: 0; right: 0; bottom: 0; width: 360px; max-width: 100%; z-index: 6; background: var(--py-surface-0); border-left: 1px solid var(--py-border); box-shadow: var(--py-shadow-lg); display: flex; flex-direction: column; }
+.ax-pal-h { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px 8px; } .ax-pal-h h2 { font: 600 15px/22px var(--py-font-ui); }
+.ax-pal-s { margin: 0 16px 8px; } .ax-pal-l { overflow: auto; padding: 0 12px 16px; flex: 1; } .ax-pal-l h3 { font: 600 11px/16px var(--py-font-ui); text-transform: uppercase; letter-spacing: .06em; color: var(--py-ink-muted); margin: 14px 4px 6px; }
+.ax-pal-i { display: flex; gap: 12px; align-items: center; width: 100%; text-align: left; background: none; border: 1px solid transparent; border-radius: 10px; padding: 8px; cursor: pointer; color: var(--py-ink); } .ax-pal-i:hover { background: var(--py-surface-1); border-color: var(--py-border); }
+.ax-pal-i b { display: block; font: 600 13px/18px var(--py-font-ui); } .ax-pal-i small { display: block; color: var(--py-ink-muted); font-size: 12px; line-height: 16px; }
+
+/* canvas */
+.axc { position: absolute; inset: 0; overflow: hidden; background-color: var(--py-surface-1); background-image: radial-gradient(circle, color-mix(in srgb, var(--py-ink) 16%, transparent) 1px, transparent 1.5px); cursor: grab; outline: 0; user-select: none; }
+.axc.panning { cursor: grabbing; }
+.axc-world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.axc-nodes, .axc-edges { position: absolute; left: 0; top: 0; }
+.axc-ctrl { position: absolute; left: 14px; bottom: 14px; display: flex; flex-direction: column; background: var(--py-surface-0); border: 1px solid var(--py-border); border-radius: 8px; overflow: hidden; box-shadow: var(--py-shadow-sm); z-index: 3; }
+.axc-ctrl button { width: 32px; height: 32px; border: 0; background: none; cursor: pointer; color: var(--py-ink); display: grid; place-items: center; } .axc-ctrl button + button { border-top: 1px solid var(--py-border); } .axc-ctrl button:hover { background: var(--py-surface-2); }
+.axc-empty { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; } .axc-empty > * { pointer-events: auto; } .axc-empty p { color: var(--py-ink-muted); }
+.axc-first { display: grid; justify-items: center; gap: 6px; padding: 26px 34px; border: 2px dashed var(--py-border-control); border-radius: 14px; background: var(--py-surface-0); color: var(--py-ink-muted); cursor: pointer; } .axc-first:hover { border-color: var(--py-brand); color: var(--py-brand); } .axc-first b { color: var(--py-ink); font: 600 14px/20px var(--py-font-ui); } .axc-first small { font-size: 12px; }
+.axn { position: absolute; background: var(--py-surface-0); border: 1.5px solid var(--py-border-control); border-radius: 12px; box-shadow: var(--py-shadow-sm); cursor: pointer; }
+.axn.trig { border-radius: 30px 12px 12px 30px; }
+.axn:hover { border-color: var(--py-ink-muted); } .axn.sel { border-color: var(--py-brand); box-shadow: 0 0 0 3px var(--py-brand-subtle); }
+.axn.target { border-color: var(--py-status-done); box-shadow: 0 0 0 4px color-mix(in srgb, var(--py-status-done) 22%, transparent); }
+.axn.st-running { border-color: var(--py-brand); animation: ax-pulse 1.1s ease-in-out infinite; } @keyframes ax-pulse { 50% { box-shadow: 0 0 0 5px var(--py-brand-subtle); } }
+.axn.st-success { border-color: var(--py-status-done); } .axn.st-error { border-color: var(--py-status-blocked); box-shadow: 0 0 0 3px color-mix(in srgb, var(--py-status-blocked) 14%, transparent); }
+.axn.norun { opacity: .5; } .axn.dis { opacity: .55; border-style: dashed; }
+.axn-body { display: flex; align-items: center; gap: 10px; height: 100%; padding: 0 12px; } .axn.trig .axn-body { padding-left: 16px; } .axn:has(.axn-plabel) .axn-body { padding-right: 42px; }
+.axn-text { min-width: 0; } .axn-text b { display: block; font: 600 13px/18px var(--py-font-ui); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .axn-text small { display: block; color: var(--py-ink-muted); font-size: 11px; line-height: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 120px; }
+.axn-port { position: absolute; width: 13px; height: 13px; border-radius: 50%; background: var(--py-surface-0); border: 2px solid var(--py-border-control); transform: translate(-50%, -50%); z-index: 2; }
+.axn-in { left: 0; top: 50%; } .axn-out { right: auto; left: 100%; cursor: crosshair; } .axn-out:hover, .axn-in:hover { border-color: var(--py-brand); background: var(--py-brand-subtle); } .axn-out.got { background: var(--py-status-done); border-color: var(--py-status-done); }
+.axn-plabel { position: absolute; right: 14px; transform: translateY(-50%); font: 600 10px/12px var(--py-font-ui); color: var(--py-ink-muted); text-transform: lowercase; }
+.axn-add { position: absolute; left: calc(100% + 30px); transform: translateY(-50%); width: 24px; height: 24px; border-radius: 6px; border: 1.5px solid var(--py-border-control); background: var(--py-surface-0); color: var(--py-ink-muted); cursor: pointer; display: grid; place-items: center; padding: 0; }
+.axn-add::before { content: ""; position: absolute; right: 100%; top: 50%; width: 17px; border-top: 1.5px dashed var(--py-border-control); } .axn-add:hover { color: var(--py-brand); border-color: var(--py-brand); }
+.axn-badge { position: absolute; right: 10px; bottom: -11px; display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 7px; border-radius: 99px; font: 600 11px/1 var(--py-font-ui); background: var(--py-surface-0); border: 1px solid var(--py-border); } .axn-badge em { font-style: normal; font-weight: 500; color: var(--py-ink-muted); }
+.axn-badge.b-success { color: var(--py-status-done); border-color: var(--py-status-done); } .axn-badge.b-error { color: var(--py-status-blocked); border-color: var(--py-status-blocked); } .axn-badge.b-running { color: var(--py-brand); border-color: var(--py-brand); }
+.axn-off { position: absolute; left: 12px; bottom: -9px; font: 600 10px/1 var(--py-font-ui); background: var(--py-surface-2); color: var(--py-ink-muted); padding: 3px 6px; border-radius: 4px; }
+.axn-tools { position: absolute; top: -34px; right: 0; display: none; gap: 2px; padding: 3px; background: var(--py-surface-0); border: 1px solid var(--py-border); border-radius: 8px; box-shadow: var(--py-shadow-md); z-index: 3; } .axn:hover .axn-tools, .axn.sel .axn-tools { display: flex; }
+.axn-tools button { width: 26px; height: 26px; border: 0; border-radius: 6px; background: none; cursor: pointer; color: var(--py-ink); display: grid; place-items: center; } .axn-tools button:hover { background: var(--py-surface-2); } .axn-tools [data-tool="del"]:hover { color: var(--py-status-blocked); }
+.axe-line { fill: none; stroke: var(--py-border-control); stroke-width: 2; } .axe-hit { fill: none; stroke: transparent; stroke-width: 18; pointer-events: stroke; } .axe-arrow { fill: var(--py-border-control); }
+.axe.passed .axe-line { stroke: var(--py-status-done); } .axe.passed .axe-arrow { fill: var(--py-status-done); } .axe.idle .axe-line { stroke-dasharray: 5 5; opacity: .5; } .axe.idle .axe-arrow { opacity: .5; }
+.axe.hot .axe-line { stroke: var(--py-brand); } .axe.hot .axe-arrow { fill: var(--py-brand); }
+.axe-x { display: none; cursor: pointer; } .axe-x circle { fill: var(--py-surface-0); stroke: var(--py-status-blocked); stroke-width: 1.5; } .axe-x path { stroke: var(--py-status-blocked); stroke-width: 1.8; fill: none; } .axe.hot .axe-x { display: block; }
+.axe-temp { fill: none; stroke: var(--py-brand); stroke-width: 2; stroke-dasharray: 6 4; }
+
+/* execution detail */
+.ax-ex .ax-eh { align-items: flex-start; } .ax-ex-t { flex: 1; min-width: 260px; } .ax-ex-t h1 { font: 600 17px/24px var(--py-font-ui); }
+.ax-ex-m { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin-top: 4px; color: var(--py-ink-muted); font-size: 12px; }
+.ax-ex-err { margin-top: 8px; display: flex; gap: 6px; align-items: center; color: var(--py-status-blocked); font-size: 13px; }
+.ax-exb { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 300px; } .ax-exb .ax-canvas { position: relative; }
+.ax-runs { background: var(--py-surface-0); border-left: 1px solid var(--py-border); padding: 14px; overflow: auto; } .ax-runs h3 { font: 600 12px/16px var(--py-font-ui); text-transform: uppercase; letter-spacing: .06em; color: var(--py-ink-muted); margin-bottom: 8px; }
+.ax-runs ol { list-style: none; display: grid; gap: 4px; } .ax-runs button { width: 100%; display: flex; align-items: center; gap: 8px; text-align: left; background: none; border: 1px solid var(--py-border); border-radius: 8px; padding: 7px 8px; cursor: pointer; color: var(--py-ink); } .ax-runs button:hover { background: var(--py-surface-1); }
+.ax-runs b { flex: 1; font: 600 12px/16px var(--py-font-ui); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ax-runs em { font-style: normal; font-size: 11px; color: var(--py-ink-muted); } .ax-runs span { font-size: 11px; color: var(--py-ink-muted); }
+@media (max-width: 900px) { .ax-exb { grid-template-columns: 1fr; } .ax-runs { display: none; } }
+
+/* fields (drawn from the schema) */
+.axf { margin-bottom: 14px; } .axf-l { display: block; font: 600 12px/16px var(--py-font-ui); margin-bottom: 5px; } .req { color: var(--py-status-blocked); }
+.axf .py-input, .axf .py-select { width: 100%; } .axf .py-input.is-expr { font-family: var(--py-font-mono); font-size: 12.5px; border-color: var(--py-brand); background: var(--py-brand-subtle); }
+.axf-x { position: relative; display: flex; } .axf-x .py-input { padding-right: 36px; }
+.axf-fx { position: absolute; right: 4px; top: 4px; width: 26px; height: 24px; border: 0; border-radius: 5px; background: var(--py-surface-2); color: var(--py-ink-muted); cursor: pointer; display: grid; place-items: center; } .axf-fx:hover { color: var(--py-brand); background: var(--py-brand-subtle); }
+.axf-fxt { font: italic 600 12px/1 var(--py-font-mono); }
+.axf-ta { height: auto; padding: 8px 36px 8px 10px; line-height: 18px; resize: vertical; } .axf-mono { font: 400 12.5px/19px var(--py-font-mono); }
+.axf-hint { color: var(--py-ink-muted); font-size: 12px; margin-top: 4px; } .axf-bad { color: var(--py-status-blocked); font-size: 12px; margin-top: 4px; } .axf-none { color: var(--py-ink-muted); font-size: 13px; }
+.axf-prev { margin-top: 6px; font-size: 12px; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--py-border); background: var(--py-surface-1); overflow-wrap: anywhere; } .axf-prev code { font: 400 12px/16px var(--py-font-mono); }
+.axf-prev.ok { border-color: color-mix(in srgb, var(--py-status-done) 40%, transparent); } .axf-prev.bad { border-color: color-mix(in srgb, var(--py-status-blocked) 40%, transparent); color: var(--py-status-blocked); } .axf-prev.idle { color: var(--py-ink-muted); }
+.axf-note { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-radius: 8px; background: var(--py-brand-subtle); font-size: 12px; color: var(--py-ink); } .axf-note svg { margin-top: 2px; color: var(--py-brand); }
+.ax-toggle { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; } .ax-toggle input { position: absolute; opacity: 0; } .ax-toggle span { width: 34px; height: 20px; border-radius: 99px; background: var(--py-border-control); position: relative; transition: background .12s; } .ax-toggle span::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .12s; }
+.ax-toggle input:checked + span { background: var(--py-brand); } .ax-toggle input:checked + span::after { transform: translateX(14px); } .ax-toggle input:focus-visible + span { outline: 2px solid var(--py-focus-ring); outline-offset: 2px; } .ax-toggle em { font-style: normal; font-size: 12px; color: var(--py-ink-muted); }
+.axf-kvs { display: grid; gap: 6px; } .axf-kv { display: grid; grid-template-columns: 1fr 1.4fr 28px; gap: 6px; align-items: center; } .axf-rm { width: 28px; height: 28px; border: 0; background: none; border-radius: 6px; cursor: pointer; color: var(--py-ink-muted); } .axf-rm:hover { color: var(--py-status-blocked); background: var(--py-surface-2); }
+.axf-add { justify-self: start; display: inline-flex; gap: 4px; align-items: center; background: none; border: 1px dashed var(--py-border-control); border-radius: 6px; padding: 5px 10px; cursor: pointer; color: var(--py-ink-muted); font: 500 12px/16px var(--py-font-ui); } .axf-add:hover { color: var(--py-brand); border-color: var(--py-brand); }
+.axf-conds { display: grid; gap: 8px; } .axf-comb { display: flex; align-items: center; gap: 8px; font-size: 13px; } .axf-comb .py-select { width: auto; }
+.axf-rule { display: grid; gap: 6px; padding: 10px; border: 1px solid var(--py-border); border-radius: 8px; background: var(--py-surface-1); } .axf-rule-row { display: grid; grid-template-columns: 96px 1fr 28px; gap: 6px; align-items: center; }
+.axf-pop { position: fixed; z-index: 70; width: 360px; max-height: 420px; overflow: auto; background: var(--py-surface-0); border: 1px solid var(--py-border); border-radius: 10px; box-shadow: var(--py-shadow-lg); padding: 10px; }
+.axf-pop-h { font: 600 11px/16px var(--py-font-ui); text-transform: uppercase; letter-spacing: .06em; color: var(--py-ink-muted); margin: 6px 4px; } .axf-pop-s { color: var(--py-ink-muted); font-size: 12px; padding: 4px; }
+.axf-pop-n { border: 1px solid var(--py-border); border-radius: 8px; margin-bottom: 6px; } .axf-pop-n summary { display: flex; gap: 8px; align-items: center; padding: 6px 8px; cursor: pointer; font-size: 13px; } .axf-pop-n summary em { margin-left: auto; font-style: normal; font-size: 11px; color: var(--py-ink-muted); }
+.axf-pop-i { display: flex; justify-content: space-between; gap: 10px; width: 100%; text-align: left; background: none; border: 0; padding: 5px 10px; cursor: pointer; font-size: 12px; color: var(--py-ink); } .axf-pop-i:hover { background: var(--py-brand-subtle); } .axf-pop-i code { font: 500 12px/16px var(--py-font-mono); color: var(--py-brand); } .axf-pop-i span { color: var(--py-ink-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 150px; }
+.axf-pop-i.all { font-weight: 600; } .axf-pop-i.fn { flex-direction: column; gap: 0; } .axf-pop-i.fn span { max-width: none; white-space: normal; }
+
+/* JSON and table viewers */
+.ax-json { font: 400 12px/18px var(--py-font-mono); white-space: pre-wrap; word-break: break-word; margin: 0; } .j-key { color: var(--py-brand); } .j-str { color: var(--py-status-done); } .j-number { color: #B45309; } .j-boolean { color: #7C3AED; } .j-null { color: var(--py-ink-muted); }
+.ax-tbl { width: 100%; border-collapse: collapse; font-size: 12px; } .ax-tbl th, .ax-tbl td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--py-border); vertical-align: top; } .ax-tbl th { font: 500 12px/16px var(--py-font-mono); color: var(--py-brand); width: 42%; word-break: break-all; } .ax-tbl td { overflow-wrap: anywhere; }
+.ax-tbl tr.ins { cursor: copy; } .ax-tbl tr.ins:hover { background: var(--py-brand-subtle); }
+
+/* node details view */
+body.ndv-open { overflow: hidden; }
+.ndv-ov { position: fixed; inset: 0; background: rgba(12,16,24,.55); display: grid; place-items: center; z-index: 60; padding: 2vh 2vw; }
+.ndv { width: min(1400px, 100%); height: min(90vh, 900px); background: var(--py-surface-0); border-radius: 14px; box-shadow: var(--py-shadow-lg); display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--py-border); }
+.ndv-h { display: flex; gap: 12px; align-items: flex-start; padding: 14px 18px; border-bottom: 1px solid var(--py-border); } .ndv-title { flex: 1; min-width: 0; }
+.ndv-name { width: min(420px, 100%); height: 30px; border: 1px solid transparent; border-radius: 6px; padding: 0 6px; margin-left: -6px; font: 600 16px/24px var(--py-font-ui); background: transparent; color: var(--py-ink); } .ndv-name:hover:not(:disabled) { border-color: var(--py-border); } .ndv-name:focus { border-color: var(--py-brand); outline: 0; background: var(--py-surface-0); }
+.ndv-ids { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 2px; font-size: 11px; color: var(--py-ink-muted); } .ndv-ids code { font: 500 11px/16px var(--py-font-mono); background: var(--py-surface-2); padding: 1px 5px; border-radius: 4px; color: var(--py-ink); }
+.ndv-uid { background: none; border: 0; padding: 0; cursor: pointer; color: var(--py-ink-muted); font-size: 11px; display: inline-flex; gap: 4px; align-items: center; } .ndv-uid:hover code { background: var(--py-brand-subtle); }
+.ndv-actions { display: flex; gap: 8px; }
+.ndv-banner { background: var(--py-brand-subtle); color: var(--py-ink); font-size: 12px; padding: 8px 18px; border-bottom: 1px solid var(--py-border); }
+.ndv-cols { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(220px, 1fr) minmax(340px, 1.25fr) minmax(220px, 1fr); }
+.ndv-col { display: flex; flex-direction: column; min-width: 0; min-height: 0; } .ndv-col + .ndv-col { border-left: 1px solid var(--py-border); } .ndv-in, .ndv-out { background: var(--py-surface-1); }
+.ndv-ch { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--py-border); min-height: 46px; flex-wrap: wrap; } .ndv-ch h3 { font: 600 13px/18px var(--py-font-ui); margin-right: auto; }
+.ndv-src { font-size: 12px; color: var(--py-ink-muted); } .ndv-runsel { width: auto; height: 28px; }
+.ndv-cb { flex: 1; overflow: auto; padding: 12px 14px; }
+.ndv-seg { display: inline-flex; border: 1px solid var(--py-border-control); border-radius: 6px; overflow: hidden; } .ndv-seg button { height: 24px; padding: 0 9px; border: 0; background: var(--py-surface-0); cursor: pointer; font: 500 11px/16px var(--py-font-ui); color: var(--py-ink-muted); } .ndv-seg button + button { border-left: 1px solid var(--py-border-control); } .ndv-seg button.on { background: var(--py-brand-subtle); color: var(--py-brand); }
+.ndv-tabs { display: flex; gap: 4px; padding: 0 14px; border-bottom: 1px solid var(--py-border); min-height: 46px; align-items: flex-end; } .ndv-tabs button { background: none; border: 0; border-bottom: 2px solid transparent; padding: 10px 10px; cursor: pointer; font: 600 13px/18px var(--py-font-ui); color: var(--py-ink-muted); } .ndv-tabs button.on { color: var(--py-ink); border-bottom-color: var(--py-brand); }
+.ndv-desc { color: var(--py-ink-muted); font-size: 12px; margin-bottom: 14px; }
+.ndv-ports { display: flex; gap: 4px; margin-bottom: 10px; } .ndv-ports button { display: inline-flex; gap: 6px; align-items: center; background: var(--py-surface-0); border: 1px solid var(--py-border-control); border-radius: 6px; padding: 4px 10px; cursor: pointer; font: 600 12px/16px var(--py-font-ui); color: var(--py-ink-muted); } .ndv-ports button.on { color: var(--py-brand); border-color: var(--py-brand); background: var(--py-brand-subtle); }
+.ndv-ports i { width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid var(--py-border-control); } .ndv-ports i.got { background: var(--py-status-done); border-color: var(--py-status-done); }
+.ndv-err { border: 1px solid var(--py-status-blocked); background: color-mix(in srgb, var(--py-status-blocked) 8%, transparent); border-radius: 8px; padding: 10px 12px; margin-bottom: 10px; font-size: 13px; } .ndv-err b { color: var(--py-status-blocked); } .ndv-err p { margin: 2px 0 6px; overflow-wrap: anywhere; }
+.ndv-logs { margin-top: 12px; border: 1px solid var(--py-border); border-radius: 8px; background: var(--py-surface-0); } .ndv-logs summary { padding: 7px 10px; cursor: pointer; font: 600 12px/16px var(--py-font-ui); } .ndv-logs pre { margin: 0; padding: 8px 10px; border-top: 1px solid var(--py-border); font: 400 12px/18px var(--py-font-mono); white-space: pre-wrap; } .ndv-logs .ax-json { padding: 8px 10px; border-top: 1px solid var(--py-border); }
+@media (max-width: 980px) { .ndv-cols { grid-template-columns: 1fr; overflow: auto; } .ndv-col { min-height: 300px; } .ndv-col + .ndv-col { border-left: 0; border-top: 1px solid var(--py-border); } }
+@media (prefers-reduced-motion: reduce) { .axn.st-running, .ax-spin { animation: none; } }
+
+.axc-anim .axn { transition: left .4s cubic-bezier(.3,.7,.3,1), top .4s cubic-bezier(.3,.7,.3,1); }
+.j-leaf { cursor: copy; border-radius: 3px; } .ax-json--ins .j-leaf:hover { background: var(--py-brand-subtle); outline: 1px solid var(--py-brand); }
+.axf-expand { top: 4px; }
+
+.ax-pal-mod { margin-left: 8px; font: 600 9px/1 var(--py-font-ui); letter-spacing: .06em; padding: 3px 5px; border-radius: 4px; background: var(--py-brand-subtle); color: var(--py-brand); vertical-align: 1px; } .ax-pal-d { color: var(--py-ink-muted); font-size: 12px; margin: -2px 4px 4px; }
+/* node details: full screen, with previous / next navigation */
+.ndv-ov { padding: 0; place-items: stretch; background: var(--py-surface-0); } .ndv { width: 100%; height: 100%; max-width: none; border-radius: 0; border: 0; box-shadow: none; }
+.ndv-h { align-items: center; gap: 14px; } .ndv-id { display: flex; gap: 12px; align-items: flex-start; flex: 1; min-width: 0; }
+.ndv-nav { display: flex; gap: 6px; align-self: center; } .ndv-navb { display: inline-flex; align-items: center; gap: 6px; max-width: 190px; height: 32px; padding: 0 10px; border: 1px solid var(--py-border-control); border-radius: 7px; background: var(--py-surface-0); color: var(--py-ink); cursor: pointer; font: 500 12px/16px var(--py-font-ui); } .ndv-navb span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ndv-navb:hover:not(:disabled) { background: var(--py-surface-2); border-color: var(--py-brand); } .ndv-navb:disabled { opacity: .45; cursor: not-allowed; }
+.ax-menu button { display: flex; gap: 8px; align-items: center; } .ax-menu em { margin-left: auto; font-style: normal; font-size: 11px; color: var(--py-ink-muted); padding-left: 10px; }
+.ndv-srcsel { width: auto; max-width: 230px; min-width: 150px; height: 28px; margin-right: auto; } .ndv-srcmeta { font-size: 12px; color: var(--py-ink-muted); margin-bottom: 8px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.ndv-ch h3 { margin-right: 8px; }
+@media (max-width: 980px) { .ndv-h { flex-wrap: wrap; } .ndv-navb { max-width: 150px; } }
+/* full-screen code editor */
+.ce-ov { position: fixed; inset: 0; z-index: 65; background: var(--py-surface-0); display: flex; }
+.ce-win { display: flex; flex-direction: column; width: 100%; height: 100%; }
+.ce-h { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 18px; border-bottom: 1px solid var(--py-border); flex-wrap: wrap; } .ce-h h2 { font: 600 16px/24px var(--py-font-ui); display: inline-block; margin-right: 10px; } .ce-h-r { display: flex; gap: 14px; align-items: center; }
+.ce-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(240px, 24%) minmax(0, 1fr) minmax(240px, 26%); } .ce-body.no-in { grid-template-columns: 0 minmax(0, 1fr) minmax(240px, 26%); } .ce-body.no-out { grid-template-columns: minmax(240px, 24%) minmax(0, 1fr) 0; } .ce-body.no-in.no-out { grid-template-columns: 0 1fr 0; }
+.ce-body.no-in .ce-in, .ce-body.no-out .ce-out { display: none; }
+.ce-side { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--py-surface-1); } .ce-in { border-right: 1px solid var(--py-border); } .ce-out { border-left: 1px solid var(--py-border); }
+.ce-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--py-surface-0); }
+.ce-scroll { flex: 1; overflow: auto; display: grid; grid-template-columns: auto 1fr; align-items: start; font: 400 13.5px/21px var(--py-font-mono); tab-size: 2; }
+.ce-gut { position: sticky; left: 0; z-index: 2; background: var(--py-surface-1); border-right: 1px solid var(--py-border); padding: 14px 10px 14px 14px; text-align: right; color: var(--py-ink-muted); user-select: none; min-height: 100%; } .ce-gut span { display: block; }
+.ce-code { position: relative; min-width: 100%; min-height: 100%; }
+.ce-hl, .ce-ta { margin: 0; padding: 14px 24px 14px 14px; font: inherit; line-height: inherit; white-space: pre; tab-size: 2; letter-spacing: 0; border: 0; }
+.ce-hl { position: relative; min-height: 100%; pointer-events: none; color: var(--py-ink); } .ce-hl code { font: inherit; }
+.ce-ta { position: absolute; inset: 0; width: 100%; height: 100%; resize: none; overflow: hidden; background: transparent; color: transparent; caret-color: var(--py-ink); outline: 0; } .ce-ta::selection { background: color-mix(in srgb, var(--py-brand) 30%, transparent); color: transparent; }
+.ce-c { color: var(--py-ink-muted); font-style: italic; } .ce-s { color: var(--py-status-done); } .ce-k { color: #7C3AED; font-weight: 500; } .ce-n { color: #B45309; } .ce-d { color: var(--py-brand); font-weight: 500; }
+:root[data-theme="dark"] .ce-k { color: #C4A5FF; } :root[data-theme="dark"] .ce-n { color: #FFB547; }
+.ce-f { display: flex; gap: 18px; padding: 6px 16px; border-top: 1px solid var(--py-border); background: var(--py-surface-1); font-size: 12px; color: var(--py-ink-muted); } .ce-keys { margin-left: auto; }

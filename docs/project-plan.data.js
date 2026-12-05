@@ -3,8 +3,8 @@
  * Story and task states: todo | doing | done | na (no screen involved) | deferred (moved elsewhere).
  * Progress counts MVP stories only; V1 and LATER stories are listed but not counted.
  */
-const PLAN_UPDATED = "2026-11-29";
-const NOW = {"step": "+K", "layer": "be", "state": "next", "note": "The Kubernetes learning path (steps 0 to 9) is built and waiting for your review. The Task module (Angular) and Redis caching are also still waiting for your review. Nothing is committed."};
+const PLAN_UPDATED = "2026-12-07";
+const NOW = {"step": 18, "layer": "proto", "state": "next", "note": "The Automation prototype is built (prototype/m4/step18-automation) and waiting for your review. Also waiting: the Kubernetes learning path (steps 0 to 9). The Task module (Angular) and Redis caching are also still waiting for your review. Nothing is committed."};
 const PHASES = [{"id": 0, "name": "Phase 0 · Foundation", "ms": "M0"}, {"id": 1, "name": "Phase 1 · Core Work Management", "ms": "M1"}, {"id": 2, "name": "Phase 2 · Second Work Type & Findability", "ms": "M2"}, {"id": 3, "name": "Phase 3 · Planning & Time", "ms": "M3"}, {"id": 4, "name": "Phase 4 · Automation & Collaboration", "ms": "M4"}, {"id": 5, "name": "Phase 5 · Insight Layer", "ms": "M5"}, {"id": 6, "name": "Phase 6 · Platform, AI & Commercial", "ms": "M6"}];
 const MILESTONES = [{"id": "M0", "name": "Foundation", "what": "Sign up, create a portal, invite users, log in, assign profiles. Audit and events flowing."}, {"id": "M1", "name": "Usable Core", "what": "Projects, tasks, comments, list and Kanban views, notifications, attachments. First deployable release."}, {"id": "M2", "name": "Core Complete", "what": "Custom fields and layouts, issues, global search, Notification service extracted."}, {"id": "M3", "name": "Planning & Time", "what": "Gantt, calendar, timesheets with approval, utilization, budgets."}, {"id": "M4", "name": "Automation", "what": "Workflow rules, blueprints, SLAs, feeds, forums, wiki. Automation service live."}, {"id": "M5", "name": "Insight", "what": "Reports, dashboards, portfolio view."}, {"id": "M6", "name": "Platform & Commercial", "what": "Public API, webhooks, AI, SSO, plans and billing."}];
 const MODULES = [
@@ -465,13 +465,71 @@ const MODULES = [
   service: "Work + Automation",
   req: 1,
   file: "18-automation.md",
-  goal: "Let portals encode their process: automatic reactions to changes (workflow rules), enforced status flows (blueprints), quality gates (checklists), and time limits with escalation (SLA).",
-  scopeIn: "",
-  scopeOut: "",
+  planUrl: "automation-plan.html",
+  protoUrl: "../prototype/m4/step18-automation/prototype.html",
+  goal: "Let portals encode their process: automatic reactions to changes (workflow rules), enforced status flows (blueprints), quality gates (checklists), and time limits with escalation (SLA). The workflow engine is an n8n-style node builder: a trigger starts a graph of nodes, each node returns data, and runs are either test or live.",
+  scopeIn: "the Automation service (NestJS + MongoDB) and its Angular micro-frontend: node catalog served by the backend, workflow editor, test and live executions, per-node run data, If/Else, Code, HTTP Request nodes, and Manual, Webhook, Schedule and ProjectY-event triggers.",
+  scopeOut: "Split, Merge and Loop nodes and ProjectY action nodes (later slices), blueprints, checklists and SLA (still to be planned here), a visual diff between workflow versions.",
   layers: {"proto": 0, "be": 0, "fe": 0},
-  decisions: [{"date": "2026-10-25", "text": "Blueprint transition validation stays in Work; only after-actions go to Automation."}],
+  history: [{"date": "2026-12-06", "text": "Plan written as its own page (automation-plan.html)."}, {"date": "2026-12-06", "text": "Prototype built (prototype/m4/step18-automation): a separate Automation module with workflow list, editor canvas, node details, test and live executions, and the Automation runs list inside Tasks and Projects. Waiting for your review."}, {"date": "2026-12-07", "text": "Prototype update: one event trigger per module, double-click to open a node full screen with previous/next navigation and an earlier-node picker, Tidy up, and a full-screen code editor."}],
+  decisions: [
+    {"date": "2026-10-25", "text": "Blueprint transition validation stays in Work; only after-actions go to Automation."},
+    {"date": "2026-12-06", "text": "Automation is a NestJS + MongoDB service. This departs from the Spring Boot + Postgres rule, so ARCHITECTURE.md is mirrored in TypeScript (api/ and internal/ per module) and the new repo gets its own CLAUDE.md copy."},
+    {"date": "2026-12-06", "text": "The UI is a federation remote (Angular Native Federation) loaded by the existing frontend, and it holds no node data: node types and their fields come from the backend."},
+    {"date": "2026-12-06", "text": "Runs go through a BullMQ queue on Redis with separate worker processes. Test runs use the draft, live runs use only a published version."},
+    {"date": "2026-12-06", "text": "First triggers: Manual, Webhook, Schedule and ProjectY events (Kafka)."},
+    {"date": "2026-12-06", "text": "Every node returns one JSON object. A later node reads it with $.getLatestNodeData(\"Node name\").data (for example .data.data on the HTTP node, whose object has a data field). This is the same for all nodes, not only HTTP."},
+    {"date": "2026-12-06", "text": "Several connections out of one output are parallel branches: they run at the same time. This is what the Split node will build on."},
+    {"date": "2026-12-06", "text": "Execution retention is chosen per workflow, separately for test and live runs, from 1 day up to Keep forever. Defaults: 7 days for test, 30 days for live."},
+    {"date": "2026-12-06", "text": "Automation is its own module, like Projects and Tasks (sidebar item, own pages, own permissions)."},
+    {"date": "2026-12-06", "text": "A run belongs to the module of its trigger node only. The ProjectY Event trigger names the module of its event (Tasks, Projects, Users). Each module lists those runs, newest first, in an Automation tab. Webhook, Schedule and Manual runs belong to no module and are only in Automation."},
+    {"date": "2026-12-06", "text": "The prototype comes before the Angular build, and the current plan stays as it is (Zuper screens are not needed)."},
+    {"date": "2026-12-07", "text": "ProjectY events are one trigger node per module (Task Event, Project Event, User Event), each in its own module group in the palette. The module of a run comes from its trigger node, not from the event."},
+    {"date": "2026-12-07", "text": "A node opens full screen on double-click. Its Input pane has a dropdown of every earlier node; clicking a value inserts it into the field being edited (an expression, or plain JavaScript in the code editor). Previous and next buttons move along the connections."},
+    {"date": "2026-12-07", "text": "The editor has a Tidy up button that arranges the nodes left to right from their connections, and the Code node has a full-screen editor with Input and Output panes."}
+  ],
+  questions: [
+    {"text": "Module lists show live runs by default, with a switch for test runs. Should test runs be hidden from the module lists completely?", "state": "todo"},
+    {"text": "Should a task or project page also show the runs for that one record (the API already supports it)?", "state": "todo"},
+    {"text": "Keep forever is allowed. Should an admin be able to cap it (a portal-wide maximum) because it grows storage?", "state": "todo"}
+  ],
+  tasks: [
+    {"layer": "req", "text": "Add the node-workflow requirements (stories, business rules) to 18-automation.md", "state": "todo"},
+    {"layer": "proto", "text": "Workflow list, editor canvas, node palette and node details (Input, Parameters, Output)", "state": "done"},
+    {"layer": "proto", "text": "Test and live executions, per-node data, publish and versions, retention choice", "state": "done"},
+    {"layer": "proto", "text": "Automation tab inside Tasks and Projects listing the runs of that module", "state": "done"},
+    {"layer": "be", "text": "Slice 0: repos, NestJS skeleton, auth, portal context, Mongo and Redis, compose, CI, k8s, Platform permissions", "state": "todo"},
+    {"layer": "be", "text": "Slice 1: node catalog API and the four first node definitions", "state": "todo"},
+    {"layer": "be", "text": "Slice 2: workflow drafts, versions, validation, publish", "state": "todo"},
+    {"layer": "be", "text": "Slice 3: engine, expressions, If/Code/HTTP nodes, test executions, node run storage, live progress", "state": "todo"},
+    {"layer": "be", "text": "Slice 4: webhook, schedule and event triggers, live executions, retention", "state": "todo"},
+    {"layer": "be", "text": "Slice 5: credentials, retry and error settings, limits, metrics", "state": "todo"},
+    {"layer": "fe", "text": "Federation host in frontend/ and the automation remote", "state": "todo"},
+    {"layer": "fe", "text": "Workflow editor: canvas, palette and forms drawn from the catalog", "state": "todo"},
+    {"layer": "fe", "text": "Executions list and detail with per-node data", "state": "todo"}
+  ],
   stories: [
-    
+    {"id": "AUT-WF-01", "tier": "MVP", "text": "As a builder, I see every available node and the fields it accepts in the editor, and all of it comes from the backend.", "proto": "done", "be": "todo", "fe": "todo"},
+    {"id": "AUT-WF-02", "tier": "MVP", "text": "As a builder, I create a workflow that starts with one trigger node and add nodes and connections; every node has its own unique id and points to its node type id.", "proto": "done", "be": "todo", "fe": "todo"},
+    {"id": "AUT-WF-03", "tier": "MVP", "text": "As a builder, I add an If/Else node that sends data down a true or a false path.", "proto": "done", "be": "todo", "fe": "todo"},
+    {"id": "AUT-WF-04", "tier": "MVP", "text": "As a builder, I add a JavaScript Code node that transforms the data safely.", "proto": "done", "be": "todo", "fe": "todo"},
+    {"id": "AUT-WF-05", "tier": "MVP", "text": "As a builder, I add an HTTP Request node (GET, POST, PUT, PATCH, DELETE and more) to call another system.", "proto": "done", "be": "todo", "fe": "todo"},
+    {"id": "AUT-WF-06", "tier": "MVP", "text": "As a builder, I use data from earlier nodes in any field with {{ $.getLatestNodeData(\"Node\").data.data }}.", "proto": "done", "be": "todo", "fe": "todo"},
+    {"id": "AUT-WF-07", "tier": "MVP", "text": "As a builder, I run a test while building, then click a node to see the data it received and returned.", "proto": "done", "be": "todo", "fe": "todo"},
+    {"id": "AUT-WF-08", "tier": "MVP", "text": "As a builder, I publish a workflow so it runs live, and live runs are kept apart from test runs.", "proto": "done", "be": "todo", "fe": "todo"},
+    {"id": "AUT-WF-09", "tier": "MVP", "text": "As a builder, I see a list of test and live executions with status, filters and old ones removed automatically.", "proto": "done", "be": "todo", "fe": "todo"},
+    {"id": "AUT-WF-10", "tier": "MVP", "text": "As a builder, I start a workflow from a webhook, with separate test and live addresses.", "proto": "done", "be": "todo", "fe": "todo"},
+    {"id": "AUT-WF-11", "tier": "MVP", "text": "As a builder, I start a workflow on a schedule.", "proto": "done", "be": "todo", "fe": "todo"},
+    {"id": "AUT-WF-12", "tier": "MVP", "text": "As a builder, I start a workflow when something happens in ProjectY (for example a task is created).", "proto": "done", "be": "todo", "fe": "todo"},
+    {"id": "AUT-WF-13", "tier": "V1", "text": "As a builder, I store logins for other systems once (credentials) and pick them in the HTTP node.", "proto": "todo", "be": "todo", "fe": "todo"},
+    {"id": "AUT-WF-14", "tier": "V1", "text": "As a builder, I choose per node whether to retry, stop, or continue when it fails.", "proto": "done", "be": "todo", "fe": "todo"},
+    {"id": "AUT-WF-17", "tier": "MVP", "text": "As a user of Tasks or Projects, I see the workflow runs that started from that module's events, newest first.", "proto": "done", "be": "todo", "fe": "todo"},
+    {"id": "AUT-WF-18", "tier": "MVP", "text": "As a builder, I choose how long test and live executions are kept, up to forever.", "proto": "done", "be": "todo", "fe": "todo"},
+    {"id": "AUT-WF-19", "tier": "MVP", "text": "As a builder, I move from an open node to the previous or next node without going back to the canvas.", "proto": "done", "be": "na", "fe": "todo"},
+    {"id": "AUT-WF-20", "tier": "MVP", "text": "As a builder, I tidy up the canvas with one click and the nodes are arranged neatly from their connections.", "proto": "done", "be": "na", "fe": "todo"},
+    {"id": "AUT-WF-21", "tier": "MVP", "text": "As a builder, I write Code node scripts in a full-screen editor with the earlier nodes' data beside it.", "proto": "done", "be": "todo", "fe": "todo"},
+    {"id": "AUT-WF-15", "tier": "LATER", "text": "As a builder, I use Split, Merge and Loop nodes.", "proto": "todo", "be": "todo", "fe": "todo"},
+    {"id": "AUT-WF-16", "tier": "LATER", "text": "As a builder, I use ProjectY action nodes (create task, update field) that call Work as the system user Automation.", "proto": "todo", "be": "todo", "fe": "todo"}
   ]
 },
 {
@@ -636,6 +694,9 @@ const MISSED = [
   {"id": "m15", "text": "API documentation for work-service (Swagger, like Platform has)", "why": "Not in the docs. Platform has springdoc; the frontend is built against that contract.", "module": 4, "source": "suggestion"}
 ];
 const CHANGES = [
+  {"when": "2026-12-07", "tag": "changed", "title": "Automation prototype: per-module triggers, full-screen nodes, tidy up, code editor", "body": "ProjectY events are now one trigger node per module (Task Event, Project Event, User Event), grouped by module in the node list. Double-click opens a node full screen: Input (pick any earlier node and click a value to insert it) | settings | Output, with previous and next buttons. A Tidy up button arranges the canvas. The Code node has a full-screen editor with line numbers, colours, auto-indent and the Input and Output panes."},
+  {"when": "2026-12-06", "tag": "added", "title": "Automation prototype", "body": "A separate Automation module in prototype/m4/step18-automation: workflow list, a canvas editor, node details with Input, Parameters and Output, test and live executions with per-node data, and an Automation tab in Tasks and Projects that lists the runs started by that module's events. The node list and every field come from a mock of the backend, so the screens contain no node data."},
+  {"when": "2026-12-06", "tag": "added", "title": "Plan for the Automation service (n8n-style workflows)", "body": "Step 18 now has a full plan on its own page, automation-plan.html: a NestJS + MongoDB service and an Angular micro-frontend, with every node and field served by the backend, test and live executions, and one stored record per node run. Nothing is built yet."},
   {"when": "2026-11-29", "tag": "changed", "title": "The Angular apps call the API gateway directly", "body": "The browser now sends every /api request to the gateway address from API_GATEWAY_URL (a .env file or the environment; npm start and the Docker image write it to config.json, the app prefixes the calls), so the Network tab shows the gateway URL. Checked in a real browser: sign-in through the form, CORS preflights, and the session restored after a reload. Services allow the app origin through PROJECTY_CORS_ALLOWED_ORIGINS. Platform got settings for the refresh cookie SameSite (default Strict, unchanged); k8s/overlays/codespace sets None with Secure for an app hosted on another site. Note: the customer cookie env names have no separators (PROJECTY_REFRESHCOOKIE_SAMESITE); the underscored names are ignored, which also affects PROJECTY_REFRESH_COOKIE_SECURE in compose.prod.yaml."},
   {"when": "2026-11-29", "tag": "changed", "title": "The cluster runs the Docker Hub images", "body": "The Platform and Work Deployments in k8s/ now name the images CI publishes to Docker Hub on every push to PROJECTY_PRODUCTION (:production, or a fixed :sha-<commit>), so starting the cluster builds nothing. imagePullPolicy is Always because :production moves. Unreleased code can still be loaded into the nodes with kind load docker-image."},
   {"when": "2026-11-29", "tag": "changed", "title": "The gateway address is one environment variable in the Angular apps", "body": "ng serve (proxy.conf.js) and the Angular Docker images (nginx) read API_GATEWAY_URL instead of fixed addresses. The images lost PLATFORM_UPSTREAM and WORK_UPSTREAM: nginx only needs the gateway now, which splits Work from Platform. compose.yaml and compose.prod.yaml set the variable; Compose has no gateway of its own, so those Angular containers need the kind cluster (or another gateway) running."},

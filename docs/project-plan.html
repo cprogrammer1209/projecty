@@ -163,6 +163,10 @@ button.tag { cursor:pointer; } button.tag:hover { color:var(--brand); }
 .timeline p { color:var(--ink-muted); font-size:13px; margin-top:2px; max-width:80ch; }
 footer { margin-top:40px; color:var(--ink-muted); font-size:12px; display:flex; flex-wrap:wrap; gap:6px 16px; }
 
+.planlink { display:flex; align-items:center; gap:14px; padding:14px 18px; margin-top:16px; text-decoration:none; color:inherit; }
+.planlink:hover { border-color:var(--brand); }
+.planlink b { display:block; font-weight:600; } .planlink small { color:var(--ink-muted); font-size:12px; }
+.planlink .go { margin-left:auto; color:var(--brand); font-weight:500; white-space:nowrap; }
 [hidden] { display:none !important; }
 /* Module plan drawer */
 .overlay { position:fixed; inset:0; background:rgba(12,16,24,.45); z-index:40; }
@@ -209,6 +213,8 @@ details summary { cursor:pointer; font-size:13px; font-weight:500; padding:6px 0
     <button class="icon-btn" id="theme" type="button" aria-label="Switch theme"></button>
   </header>
 
+  <a class="card planlink" href="automation-plan.html"><span class="chip now">New plan</span><span><b>Automation service: n8n-style workflows</b><small>NestJS + MongoDB backend and Angular micro-frontend. Step 18. Read it and decide before anything is built.</small></span><span class="go">Open the plan →</span></a>
+
   <div id="now"></div>
   <div class="summary" id="summary"></div>
 
@@ -244,7 +250,7 @@ details summary { cursor:pointer; font-size:13px; font-weight:500; padding:6px 0
     <div class="card" style="padding:20px 20px 4px"><ol class="timeline" id="timeline"></ol></div>
   </section>
 
-  <footer><span id="updated"></span><a href="03-roadmap.md">Roadmap</a><a href="05-implementation-plan.md">Implementation plan</a><a href="requirements/README.md">Requirements</a></footer>
+  <footer><span id="updated"></span><a href="03-roadmap.md">Roadmap</a><a href="automation-plan.html">Automation plan</a><a href="05-implementation-plan.md">Implementation plan</a><a href="requirements/README.md">Requirements</a></footer>
 </div>
 
 <div class="overlay" id="overlay" hidden></div>
@@ -402,7 +408,7 @@ function renderDrawer() {
       <div class="sub"><span>${esc(ph)}</span><span>·</span><span>${esc(m.service)}</span>${m.step === NOW.step ? '<span class="chip now">Now</span>' : ''}${rowDone(m) ? '<span class="chip done">Done</span>' : ''}</div></div>
       <button class="icon-btn" type="button" data-close aria-label="Close plan">✕</button></div>
     <div class="drawer-body">
-      <div class="dsec"><h3>Goal</h3><p>${esc(m.goal || 'Not written yet.')}</p>${m.scopeIn ? `<p><b>In:</b> ${esc(m.scopeIn)}</p>` : ''}${m.scopeOut ? `<p><b>Out:</b> ${esc(m.scopeOut)}</p>` : ''}${m.file ? `<p><a href="requirements/${esc(m.file)}">Requirements file</a>${m.protoUrl ? ` · <a href="${esc(m.protoUrl)}">Open the prototype</a>` : ''}</p>` : ''}</div>
+      <div class="dsec"><h3>Goal</h3><p>${esc(m.goal || 'Not written yet.')}</p>${m.scopeIn ? `<p><b>In:</b> ${esc(m.scopeIn)}</p>` : ''}${m.scopeOut ? `<p><b>Out:</b> ${esc(m.scopeOut)}</p>` : ''}${m.planUrl ? `<p><a href="${esc(m.planUrl)}">Open the full plan page</a></p>` : ''}${m.file ? `<p><a href="requirements/${esc(m.file)}">Requirements file</a>${m.protoUrl ? ` · <a href="${esc(m.protoUrl)}">Open the prototype</a>` : ''}</p>` : ''}</div>
       <div class="dsec"><h3>Progress by layer</h3><div class="lanes">${LAYERS.map(([l, n]) => laneBlock(m, l, n)).join('')}</div></div>
       ${tasks.length ? `<div class="dsec"><h3>Work items</h3>${LAYERS.map(([l, n]) => { const t = tasksOf(m, l); return t.length ? `<div class="lane-title">${n}</div><ul class="tasks">${t.map((x) => `<li class="task ${x.state}"><button class="cell" type="button" data-t="${m.step}:${x.i}" aria-pressed="${boxAttr(x.state)}" aria-label="${esc(x.text)}: ${STATE_WORD[x.state]}. Click to change.">${CHECK}${HALF}</button><span>${esc(x.text)}</span></li>`).join('')}</ul>` : ''; }).join('')}</div>` : ''}
       <div class="dsec"><h3>Stories <span class="chip">${mv.length} MVP</span></h3>${mv.length ? `<table class="stories">${head}${mv.map((s) => storyRow(m, s)).join('')}</table>` : '<p>Stories are not detailed yet (requirements are an outline). They are written before this phase starts.</p>'}
