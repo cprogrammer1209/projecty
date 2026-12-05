@@ -35,7 +35,7 @@ const AutomationCatalog = (() => {
     TaskClosed: envelope('TaskClosed', 'Task', 'tsk_8841', { projectKey: 'WEB', taskKey: 'WEB-T41' }),
     TaskCommentAdded: envelope('TaskCommentAdded', 'Task', 'tsk_8841', { projectKey: 'WEB', taskKey: 'WEB-T41', commentId: 'cmt_302' }),
     ProjectCreated: envelope('ProjectCreated', 'Project', 'prj_204', { projectKey: 'WEB' }),
-    ProjectStatusChanged: envelope('ProjectStatusChanged', 'Project', 'prj_204', { projectKey: 'WEB', fromStatus: 'ACTIVE', toStatus: 'ON_HOLD' }),
+    ProjectStatusChanged: envelope('ProjectStatusChanged', 'Project', 'prj_204', { projectKey: 'WEB', fromStatus: 'Active', toStatus: 'On Hold' }),
     UserActivated: envelope('UserActivated', 'Member', 'usr_77', { profileKey: 'EMPLOYEE' }),
   };
 

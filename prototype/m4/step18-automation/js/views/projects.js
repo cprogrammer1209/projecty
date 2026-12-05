@@ -213,8 +213,7 @@ const Projects = (() => {
 
   /* ---------- list ---------- */
   function list(el, ctx) {
-    const s = { items: null, q: '', status: 'ALL', owner: 'ALL', sort: 'name', error: null, notice: takeFlash(), tab: ctx.query.tab === 'automation' && ctx.can('AUTOMATION_VIEW') ? 'automation' : 'projects' };
-    const hasAuto = ctx.can('AUTOMATION_VIEW');
+    const s = { items: null, q: '', status: 'ALL', owner: 'ALL', sort: 'name', error: null, notice: takeFlash() };
     const canCreate = ctx.can('PROJECTS_CREATE');
     const SORTS = { name: (a, b) => a.name.localeCompare(b.name), key: (a, b) => a.key.localeCompare(b.key), end: (a, b) => (a.endDate || '9999').localeCompare(b.endDate || '9999'), status: (a, b) => a.status.localeCompare(b.status) };
     const visible = () => (s.items || []).filter((p) => (s.status === 'ALL' || p.status === s.status) && (s.owner === 'ALL' || p.owner.id === s.owner)
@@ -232,10 +231,8 @@ const Projects = (() => {
         <div class="page-title"><div><h1>Projects</h1><p>${s.items ? `${s.items.length} you can see in ${esc(ctx.portal.name)}` : ' '}</p></div>
           <div class="page-actions"><a class="py-btn py-btn--ghost" href="${base(ctx)}/trash">${icon('inbox')}Trash</a>
           ${canCreate ? `<a class="py-btn py-btn--primary" href="${base(ctx)}/new">${icon('plus')}New project</a>` : ''}</div></div>
-        ${hasAuto ? `<nav class="ptabs" aria-label="Project views"><a href="${base(ctx)}" id="ptab-projects" ${s.tab === 'projects' ? 'class="active" aria-current="page"' : ''}>Projects</a><a href="${base(ctx)}?tab=automation" id="ptab-automation" ${s.tab === 'automation' ? 'class="active" aria-current="page"' : ''}>Automation</a></nav>` : ''}
         ${s.error ? alertBox(s.error) : ''}${s.notice ? `<div class="py-alert py-alert--ok" role="status">${icon('check')}<span>${esc(s.notice)}</span></div>` : ''}
-        ${s.tab === 'automation' ? '<div id="auto-runs"></div>' : ''}
-        <section class="panel"${s.tab === 'automation' ? ' hidden' : ''}>
+        <section class="panel">
           <div class="filters">
             <label class="py-input-wrap search">${icon('search')}<input id="p-search" name="q" placeholder="Search by name or key" aria-label="Search projects" value="${esc(s.q)}" /></label>
             <select class="py-select" name="status" aria-label="Filter by status">${options([['ALL', 'All statuses'], ...Store.PROJECT_STATUSES.map((x) => [x.name, x.name])], s.status)}</select>
@@ -251,8 +248,6 @@ const Projects = (() => {
     const repaint = () => { const had = document.activeElement?.id === 'p-search', pos = document.activeElement?.selectionStart; api.paint(); if (had) { const n = el.querySelector('#p-search'); n.focus(); n.setSelectionRange(pos, pos); } };
     const load = async () => { try { s.items = await Store.projects(ctx.portal.id); } catch (err) { s.items = s.items || []; s.error = err.message; } repaint(); };
     api = component(el, s, render, (el) => {
-      el.querySelectorAll('#ptab-projects, #ptab-automation').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); s.tab = a.id === 'ptab-automation' ? 'automation' : 'projects'; history.replaceState(null, '', `${base(ctx)}${s.tab === 'automation' ? '?tab=automation' : ''}`); api.paint(); }));
-      if (s.tab === 'automation') { Automation.moduleRuns(el.querySelector('#auto-runs'), ctx, { module: 'projects', from: 'projects' }); return; }
       sync(el, s, () => repaint());
       const open = (id) => Router.navigate(`${base(ctx).slice(1)}/${id}`);
       el.querySelectorAll('[data-open]').forEach((r) => { r.addEventListener('click', () => open(r.dataset.open)); r.addEventListener('keydown', (e) => { if (e.key === 'Enter') open(r.dataset.open); }); });
@@ -264,7 +259,18 @@ const Projects = (() => {
   /* ---------- overview ---------- */
   /** Overview | Tasks tab strip shared by the project pages. */
   const tabs = (ctx, id, active, count = null) => `<nav class="ptabs" aria-label="Project sections"><a href="${base(ctx)}/${esc(id)}" ${active === 'overview' ? 'class="active" aria-current="page"' : ''}>Overview</a>
-    ${ctx.can('TASKS_VIEW') ? `<a href="${base(ctx)}/${esc(id)}/tasks" id="tab-tasks" ${active === 'tasks' ? 'class="active" aria-current="page"' : ''}>Tasks${count == null ? '' : `<span class="tab-count">${count}</span>`}</a>` : ''}</nav>`;
+    ${ctx.can('TASKS_VIEW') ? `<a href="${base(ctx)}/${esc(id)}/tasks" id="tab-tasks" ${active === 'tasks' ? 'class="active" aria-current="page"' : ''}>Tasks${count == null ? '' : `<span class="tab-count">${count}</span>`}</a>` : ''}
+    ${ctx.can('AUTOMATION_VIEW') ? `<a href="${base(ctx)}/${esc(id)}/automation" id="tab-automation" ${active === 'automation' ? 'class="active" aria-current="page"' : ''}>Automation</a>` : ''}</nav>`;
+
+  /** The project's Automation tab: every run caused by an event on this project or on one of its tasks. */
+  async function automation(el, ctx) {
+    const id = ctx.params.id; let p;
+    try { p = await Store.project(ctx.portal.id, id); } catch (err) { el.innerHTML = `<div class="users-page projects-page"><section class="panel"><div class="empty" style="padding:40px 18px"><b>Project not found</b></div></section></div>`; return; }
+    el.innerHTML = `<div class="users-page projects-page"><a class="back" href="${base(ctx)}">${icon('arrow-left')}All projects</a>
+      <div class="page-title"><div><div class="ov-key"><span class="key">${esc(p.key)}</span></div><h1>${esc(p.name)}</h1><p>Runs of workflows started by events on this project and its tasks.</p></div></div>
+      ${tabs(ctx, id, 'automation')}<div id="auto-host"></div></div>`;
+    Automation.recordRuns(el.querySelector('#auto-host'), ctx, { projectKey: p.key, noun: 'project', backLabel: `Project ${p.key}` });
+  }
 
   function overview(el, ctx) {
     const id = ctx.params.id;
@@ -467,5 +473,5 @@ const Projects = (() => {
     });
   }
 
-  return { list, overview, trash, create, edit, settings, tabs };
+  return { list, overview, trash, create, edit, settings, tabs, automation };
 })();

@@ -210,3 +210,9 @@ body.ndv-open { overflow: hidden; }
 .ce-c { color: var(--py-ink-muted); font-style: italic; } .ce-s { color: var(--py-status-done); } .ce-k { color: #7C3AED; font-weight: 500; } .ce-n { color: #B45309; } .ce-d { color: var(--py-brand); font-weight: 500; }
 :root[data-theme="dark"] .ce-k { color: #C4A5FF; } :root[data-theme="dark"] .ce-n { color: #FFB547; }
 .ce-f { display: flex; gap: 18px; padding: 6px 16px; border-top: 1px solid var(--py-border); background: var(--py-surface-1); font-size: 12px; color: var(--py-ink-muted); } .ce-keys { margin-left: auto; }
+
+/* task page: Automation is its own tab next to Details */
+.td-tabs { margin: 4px 0 14px; }
+.td-center.tab-auto > .td-desc, .td-center.tab-auto > #subtasks, .td-center.tab-auto > #discussion { display: none; }
+.td-tabs .tab-count[hidden] { display: none; }
+.ax-mr .ax-t { min-width: 0; } .ax-mr .ax-t td, .ax-mr .ax-t th { padding-left: 10px; padding-right: 10px; }

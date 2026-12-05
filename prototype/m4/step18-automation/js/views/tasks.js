@@ -159,7 +159,7 @@ const Tasks = (() => {
     const backText = (t) => (from ? (from === 'tasks-all' ? 'All Tasks' : 'My Tasks') : `${t.project.name} · Tasks`);
     const mkUi = () => ({ pop: null, q: '', cal: null, editing: null, error: null, flash: null, off: null });
     const s = { t: null, people: [], tags: [], uiCore: mkUi(), uiDesc: mkUi(), ui: mkUi(), error: null, notice: peek ? null : takeFlash(), missing: false, busy: false,
-      editTitle: false, titleErr: null, subErr: null, subText: '', comment: '', commentErr: null, editingComment: null, editText: '', editErr: null, tagErr: null };
+      tab: !peek && ctx.query.tab === 'automation' && ctx.can('AUTOMATION_VIEW') ? 'automation' : 'details', editTitle: false, titleErr: null, subErr: null, subText: '', comment: '', commentErr: null, editingComment: null, editText: '', editErr: null, tagErr: null };
     const PRIOS = Store.TASK_PRIORITIES.map(([id, label]) => ({ id, label, active: true }));
     const person = (list) => list.map((x) => ({ id: x.userId, label: x.fullName, active: true }));
     /** The standard properties as pickers; a field's apiName is the key it saves under. */
@@ -216,18 +216,20 @@ const Tasks = (() => {
         ${s.error ? alertBox(s.error) : ''}${s.notice ? `<div class="py-alert py-alert--ok" role="status" ${peek ? '' : 'id="notice"'}>${icon('check')}<span>${esc(s.notice)}</span></div>` : ''}
         ${t.trashed ? `<div class="py-alert" role="status" id="trash-banner">${icon('alert')}<span>This task is in the trash${t.deletedBy ? `, deleted by ${esc(t.deletedBy)} on ${esc(when(t.deletedAt, ctx))}` : ''}. It is read-only until restored.${t.trashedWithParent ? ' It was trashed together with its parent task.' : ''}</span>${t.canRestore ? '<button class="py-btn py-btn--secondary" type="button" id="restore">Restore</button>' : ''}</div>` : ''}
         ${ro && !t.trashed ? `<div class="py-alert" role="status">${icon('alert')}<span>You can read this task, but only project members with edit rights can change it.</span></div>` : ''}
-        <div class="td-main"><div class="td-center">
+        <div class="td-main"><div class="td-center${s.tab === 'automation' ? ' tab-auto' : ''}">
           <div class="td-head"><div class="ov-key"><span class="key" id="t-key">${esc(t.key)}</span>${statusChip(t.status)}<span class="chip-vis" title="The task layout decides the statuses and extra fields">${icon('layers')}${esc(t.layout.name)}</span>${t.ancestors.length ? `<span class="chip-vis">Subtask, level ${t.depth}</span>` : ''}
               <span class="grow"></span><button class="py-btn py-btn--ghost sm" type="button" id="follow" aria-pressed="${t.isFollowing}">${t.isFollowing ? 'Unfollow' : 'Follow'}</button>${t.canDelete ? `<button class="py-btn py-btn--ghost sm danger" type="button" id="trash">${icon('log-out')}Delete</button>` : ''}</div>
             ${s.editTitle && t.canEdit ? `<input class="t-title-input" id="title-input" value="${esc(t.title)}" maxlength="${Store.TITLE_MAX}" aria-label="Task title">${s.titleErr ? `<p class="py-field__error">${icon('alert')}${esc(s.titleErr)}</p>` : ''}`
               : t.canEdit ? `<h1 class="t-title"><button type="button" class="t-title-btn" id="title-btn" title="Click to edit the title">${esc(t.title)}</button></h1>` : `<h1 class="t-title">${esc(t.title)}</h1>`}
             <p class="td-meta">Created by ${esc(t.createdBy.name)} · ${esc(when(t.createdAt, ctx))}${t.closedAt ? ` · Closed ${esc(when(t.closedAt, ctx))}` : ''}</p></div>
+          ${!peek && ctx.can('AUTOMATION_VIEW') ? `<nav class="ptabs td-tabs" aria-label="Task sections"><a href="#" data-ttab="details" ${s.tab === 'details' ? 'class="active" aria-current="page"' : ''}>Details</a><a href="#" data-ttab="automation" id="tab-automation" ${s.tab === 'automation' ? 'class="active" aria-current="page"' : ''}>Automation<span class="tab-count" id="tab-auto-count" ${s.autoCount == null ? 'hidden' : ''}>${s.autoCount ?? ''}</span></a></nav>` : ''}
           ${peek ? `<aside class="td-side in-peek">${sideHtml(t)}</aside>` : ''}
           <div class="cf-props td-desc" id="t-desc">${CustomFields.propsHtml(descField(), { description: t.description }, s.uiDesc, asCtx(), s.people, t.canEdit)}</div>
           <section class="td-sec" id="subtasks"><h2>Sub-tasks ${t.subtasks.length ? `<span class="muted">${done}/${t.subtasks.length}</span><span class="prog" title="${done} of ${t.subtasks.length} closed"><i style="width:${Math.round((done / t.subtasks.length) * 100)}%"></i></span>` : ''}</h2>
             ${t.subtasks.length ? `<ul class="sublist">${t.subtasks.map(subRow).join('')}</ul>` : ''}
             ${t.canCreate ? (t.depth >= t.maxDepth ? `<p class="hint">Subtasks go ${t.maxDepth} levels deep at most. Add the next task one level up.</p>`
               : `<form class="qadd" id="sub-add" novalidate><span class="plus" aria-hidden="true">${TaskList.ic('plus', 13)}</span><input type="text" name="title" placeholder="Add a sub-task and press Enter" aria-label="Add a subtask" maxlength="${Store.TITLE_MAX}" autocomplete="off" value="${esc(s.subText)}">${s.subErr ? `<p class="py-field__error">${icon('alert')}${esc(s.subErr)}</p>` : ''}</form>`) : ''}</section>
+          ${ctx.can('AUTOMATION_VIEW') && !peek && s.tab === 'automation' ? '<section class="td-sec" id="td-auto"><div id="auto-host"></div></section>' : ''}
           <section class="td-sec" id="discussion"><h2>Activity</h2>
             <ul class="tl" id="activity">${events.map((e) => e.html).join('')}</ul>
             ${t.canComment ? `<form class="cbox" id="comment-form" novalidate><textarea class="py-textarea" id="new-comment" rows="2" placeholder="Leave a comment…" aria-label="New comment">${esc(s.comment)}</textarea>${s.commentErr ? `<p class="py-field__error">${icon('alert')}${esc(s.commentErr)}</p>` : ''}<div class="cform-acts"><button class="py-btn py-btn--primary" type="submit" id="add-comment" ${s.busy ? 'disabled' : ''}>Comment</button></div></form>` : '<p class="hint">Only project members can comment.</p>'}</section>
@@ -259,6 +261,12 @@ const Tasks = (() => {
     api = component(el, s, render, (el) => {
       if (!s.t) return;
       const t = s.t;
+      el.querySelectorAll('[data-ttab]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); if (s.tab === a.dataset.ttab) return; s.tab = a.dataset.ttab;
+        const q = new URLSearchParams(ctx.query); if (s.tab === 'automation') q.set('tab', 'automation'); else q.delete('tab'); // no route change: the tab is part of the address, so Back and shared links keep it
+        history.replaceState(null, '', `#/p/${ctx.slug}/projects/${projectId}/tasks/${taskId}${q.toString() ? '?' + q : ''}`); api.paint(); }));
+      const autoHost = el.querySelector('#auto-host');
+      if (autoHost) Automation.recordRuns(autoHost, ctx, { subjectId: t.id, noun: 'task', backLabel: `Task ${t.key}`, onCount: (n) => { s.autoCount = n; const c = el.querySelector('#tab-auto-count'); if (c) { c.textContent = n; c.hidden = false; } } });
+      else if (!peek && ctx.can('AUTOMATION_VIEW') && s.autoCount == null) AutomationApi.listExecutions(portalId, { subjectId: t.id, mode: 'live' }).then((r) => { s.autoCount = r.length; const c = el.querySelector('#tab-auto-count'); if (c) { c.textContent = r.length; c.hidden = false; } }).catch(() => {});
       if (t.canEdit) {
         CustomFields.bindProps(el.querySelector('#t-core'), { fields: coreFields(t), values: coreValues(t), ui: s.uiCore, people: s.people, repaint: () => api.paint(), save: saveCore });
         CustomFields.bindProps(el.querySelector('#t-desc'), { fields: descField(), values: { description: t.description }, ui: s.uiDesc, people: s.people, repaint: () => api.paint(),

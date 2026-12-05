@@ -206,6 +206,11 @@ const Store = (() => {
   /** Runs `fn` after a short delay so spinners and busy states are visible. */
   const call = async (fn) => { await PY.delay(LATENCY_MS); const out = fn(); save(); return out; };
   const token = () => Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 10);
+  /** Announce a change, like the outbox does in the real services. Published Automation workflows that listen for it start (js/automation/api.js). */
+  const emit = (portalId, type, aggregateType, aggregateId, payload) => {
+    const actor = { userId: db.sessionUserId, name: userById(db.sessionUserId)?.fullName ?? 'Someone' };
+    setTimeout(() => { try { if (typeof AutomationApi !== 'undefined') AutomationApi.publishEvent(portalId, { type, aggregateType, aggregateId, payload, actor }); } catch (e) { /* automation must never break the change that caused it */ } }, 60);
+  };
   const byEmail = (email) => db.users.find((u) => u.email.toLowerCase() === String(email).trim().toLowerCase());
   const userById = (id) => db.users.find((u) => u.id === id);
   const portalById = (id) => db.portals.find((p) => p.id === id);
@@ -688,6 +693,7 @@ const Store = (() => {
       db.projects.push(p);
       addProjMember(p.id, ownerId, 'Manager'); // PRJ-BR-05: the owner is always a Manager member
       record(portalId, 'PROJECT_CREATED', { target: `${p.key} · ${p.name}`, detail: 'Created project', projectId: p.id });
+      emit(portalId, 'ProjectCreated', 'Project', p.id, { projectKey: p.key });
       return { id: p.id };
     }),
     /**
@@ -737,6 +743,7 @@ const Store = (() => {
       if (!PROJECT_STATUSES.some((s) => s.name === status)) fail('VALIDATION', 'Unknown status.');
       if (p.status === status) return;
       record(portalId, 'PROJECT_STATUS_CHANGED', { target: `${p.key} · ${p.name}`, detail: `Status: ${p.status} → ${status}`, projectId: p.id });
+      emit(portalId, 'ProjectStatusChanged', 'Project', p.id, { projectKey: p.key, fromStatus: p.status, toStatus: status });
       p.status = status;
     }),
     /** Click-to-edit on the overview: changes one custom answer (null clears it). Same rules and rights as the full edit form. */
@@ -1087,6 +1094,7 @@ const Store = (() => {
       follow(t, user.id); t.ownerIds.forEach((o) => follow(t, o)); // TSK-BR-12
       db.tasks.push(t);
       logTask(t, 'CREATED', { text: parent ? `Created the subtask under ${parent.key}` : 'Created the task' });
+      emit(portalId, 'TaskCreated', 'Task', t.id, { projectKey: p.key, taskKey: t.key, listId: t.listId, parentId: t.parentId, statusId: t.statusId });
       return { id: t.id, key: t.key };
     }),
     task: (portalId, id) => call(() => {
@@ -1143,6 +1151,9 @@ const Store = (() => {
         if (open && !confirm) fail('OPEN_SUBTASKS', `${open} subtask${open === 1 ? ' is' : 's are'} still open. They stay open if you close this task.`, { openSubtasks: open });
         t.prevCompletion = t.completion; t.completion = 100; t.closedAt = Date.now();
       } else if (next.type === 'OPEN' && was?.type === 'CLOSED') { t.completion = t.prevCompletion ?? 0; t.prevCompletion = null; t.closedAt = null; }
+      const projKey = db.projects.find((x) => x.id === t.projectId)?.key;
+      emit(portalId, 'TaskStatusChanged', 'Task', t.id, { projectKey: projKey, taskKey: t.key, fromStatusId: was?.id ?? null, toStatusId: next.id, fromStatus: was?.name ?? null, toStatus: next.name });
+      if (next.type === 'CLOSED' && was?.type !== 'CLOSED') emit(portalId, 'TaskClosed', 'Task', t.id, { projectKey: projKey, taskKey: t.key });
       t.statusId = next.id;
       logTask(t, 'STATUS', { field: 'Status', from: was?.name ?? 'Unknown', to: next.name });
     }),
@@ -1221,6 +1232,7 @@ const Store = (() => {
       if (text.length > 5000) fail('VALIDATION', 'Use 5000 characters or fewer.');
       const c = { id: 'c' + token(), portalId, taskId: t.id, authorId: user.id, body: text, createdAt: Date.now(), editedAt: null };
       db.taskComments.push(c); logTask(t, 'COMMENT', { text: 'Added a comment' });
+      emit(portalId, 'TaskCommentAdded', 'Task', t.id, { projectKey: p.key, taskKey: t.key, commentId: c.id });
       return { id: c.id };
     }),
     updateTaskComment: (portalId, id, body) => call(() => {

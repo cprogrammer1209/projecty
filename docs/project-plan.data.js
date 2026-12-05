@@ -486,11 +486,11 @@ const MODULES = [
     {"date": "2026-12-06", "text": "The prototype comes before the Angular build, and the current plan stays as it is (Zuper screens are not needed)."},
     {"date": "2026-12-07", "text": "ProjectY events are one trigger node per module (Task Event, Project Event, User Event), each in its own module group in the palette. The module of a run comes from its trigger node, not from the event."},
     {"date": "2026-12-07", "text": "A node opens full screen on double-click. Its Input pane has a dropdown of every earlier node; clicking a value inserts it into the field being edited (an expression, or plain JavaScript in the code editor). Previous and next buttons move along the connections."},
+    {"date": "2026-12-07", "text": "Runs are listed on each individual task and project, each with its own Automation tab (next to Details on a task, next to Overview and Tasks on a project), not in module-level tabs. A run is stored with the record its event was about, and real task and project changes start the published workflows that listen for them."},
     {"date": "2026-12-07", "text": "The editor has a Tidy up button that arranges the nodes left to right from their connections, and the Code node has a full-screen editor with Input and Output panes."}
   ],
   questions: [
-    {"text": "Module lists show live runs by default, with a switch for test runs. Should test runs be hidden from the module lists completely?", "state": "todo"},
-    {"text": "Should a task or project page also show the runs for that one record (the API already supports it)?", "state": "todo"},
+    {"text": "Should a project's Automation tab include runs about its tasks (the default), or only runs about the project itself?", "state": "todo"},
     {"text": "Keep forever is allowed. Should an admin be able to cap it (a portal-wide maximum) because it grows storage?", "state": "todo"}
   ],
   tasks: [
@@ -523,7 +523,7 @@ const MODULES = [
     {"id": "AUT-WF-12", "tier": "MVP", "text": "As a builder, I start a workflow when something happens in ProjectY (for example a task is created).", "proto": "done", "be": "todo", "fe": "todo"},
     {"id": "AUT-WF-13", "tier": "V1", "text": "As a builder, I store logins for other systems once (credentials) and pick them in the HTTP node.", "proto": "todo", "be": "todo", "fe": "todo"},
     {"id": "AUT-WF-14", "tier": "V1", "text": "As a builder, I choose per node whether to retry, stop, or continue when it fails.", "proto": "done", "be": "todo", "fe": "todo"},
-    {"id": "AUT-WF-17", "tier": "MVP", "text": "As a user of Tasks or Projects, I see the workflow runs that started from that module's events, newest first.", "proto": "done", "be": "todo", "fe": "todo"},
+    {"id": "AUT-WF-17", "tier": "MVP", "text": "As a user, I see on each task and each project the workflow runs caused by events on that record (a project also shows its tasks' runs), newest first.", "proto": "done", "be": "todo", "fe": "todo"},
     {"id": "AUT-WF-18", "tier": "MVP", "text": "As a builder, I choose how long test and live executions are kept, up to forever.", "proto": "done", "be": "todo", "fe": "todo"},
     {"id": "AUT-WF-19", "tier": "MVP", "text": "As a builder, I move from an open node to the previous or next node without going back to the canvas.", "proto": "done", "be": "na", "fe": "todo"},
     {"id": "AUT-WF-20", "tier": "MVP", "text": "As a builder, I tidy up the canvas with one click and the nodes are arranged neatly from their connections.", "proto": "done", "be": "na", "fe": "todo"},
@@ -694,6 +694,7 @@ const MISSED = [
   {"id": "m15", "text": "API documentation for work-service (Swagger, like Platform has)", "why": "Not in the docs. Platform has springdoc; the frontend is built against that contract.", "module": 4, "source": "suggestion"}
 ];
 const CHANGES = [
+  {"when": "2026-12-07", "tag": "changed", "title": "Automation runs shown on each task and project", "body": "Each task page has an Automation tab (next to Details) and each project an Automation tab listing the live runs caused by events on that record (a project also shows its tasks' runs), newest first. Changing a task or project in the prototype now really starts the published workflows that listen for that event. The module-level Automation tabs in Tasks and Projects were removed."},
   {"when": "2026-12-07", "tag": "changed", "title": "Automation prototype: per-module triggers, full-screen nodes, tidy up, code editor", "body": "ProjectY events are now one trigger node per module (Task Event, Project Event, User Event), grouped by module in the node list. Double-click opens a node full screen: Input (pick any earlier node and click a value to insert it) | settings | Output, with previous and next buttons. A Tidy up button arranges the canvas. The Code node has a full-screen editor with line numbers, colours, auto-indent and the Input and Output panes."},
   {"when": "2026-12-06", "tag": "added", "title": "Automation prototype", "body": "A separate Automation module in prototype/m4/step18-automation: workflow list, a canvas editor, node details with Input, Parameters and Output, test and live executions with per-node data, and an Automation tab in Tasks and Projects that lists the runs started by that module's events. The node list and every field come from a mock of the backend, so the screens contain no node data."},
   {"when": "2026-12-06", "tag": "added", "title": "Plan for the Automation service (n8n-style workflows)", "body": "Step 18 now has a full plan on its own page, automation-plan.html: a NestJS + MongoDB service and an Angular micro-frontend, with every node and field served by the backend, test and live executions, and one stored record per node run. Nothing is built yet."},

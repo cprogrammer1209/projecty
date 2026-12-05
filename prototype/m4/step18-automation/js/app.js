@@ -68,6 +68,7 @@
   portalRoute('/p/:slug/projects/:id/edit', 'Edit project', { nav: 'projects', crumb: 'Projects / Edit', mount: Projects.edit, permission: 'PROJECTS_VIEW' });
   portalRoute('/p/:slug/projects/:id/settings', 'Project settings', { nav: 'projects', crumb: 'Projects / Settings', mount: Projects.settings, permission: 'PROJECTS_VIEW' });
   portalRoute('/p/:slug/projects/:id/tasks/:tid', 'Task', { nav: 'projects', crumb: 'Projects / Tasks', mount: Tasks.detail, fluid: true, permission: 'TASKS_VIEW' });
+  portalRoute('/p/:slug/projects/:id/automation', 'Project automation', { nav: 'projects', crumb: 'Projects / Automation', mount: Projects.automation, fluid: true, permission: 'AUTOMATION_VIEW' });
   portalRoute('/p/:slug/projects/:id/tasks', 'Tasks', { nav: 'projects', crumb: 'Projects / Tasks', mount: Tasks.tab, fluid: true, permission: 'TASKS_VIEW' });
   portalRoute('/p/:slug/tasks', 'Tasks', { nav: 'tasks', crumb: 'Tasks', mount: AllTasks.mount, fluid: true, permission: 'TASKS_VIEW' });
   portalRoute('/p/:slug/automation', 'Automation', { nav: 'automation', crumb: 'Automation', mount: Automation.list, fluid: true, permission: 'AUTOMATION_VIEW' });

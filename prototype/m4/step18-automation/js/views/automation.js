@@ -37,14 +37,14 @@ const Automation = (() => {
   /** o: { showWorkflow, showSubject, showMode } */
   function execTable(rows, o = {}) {
     if (!rows.length) return '';
-    return `<div class="table-wrap"><table class="ax-t"><thead><tr><th>Status</th>${o.showWorkflow ? '<th>Workflow</th>' : ''}${o.showSubject ? '<th>Event</th>' : ''}${o.showMode === false ? '' : '<th>Mode</th>'}<th>Started</th><th>Duration</th>${o.showSubject ? '' : '<th>Trigger</th>'}<th>Version</th><th>Kept</th></tr></thead><tbody>
+    return `<div class="table-wrap"><table class="ax-t"><thead><tr><th>Status</th>${o.showWorkflow ? '<th>Workflow</th>' : ''}${o.showSubject ? '<th>Event</th>' : ''}${o.showMode === false ? '' : '<th>Mode</th>'}<th>Started</th><th>Duration</th>${o.showSubject ? '' : '<th>Trigger</th>'}${o.compact ? '' : '<th>Version</th><th>Kept</th>'}</tr></thead><tbody>
       ${rows.map((e) => `<tr class="click" data-eid="${esc(e.id)}" tabindex="0" role="link" aria-label="Open execution"><td>${AutoUI.statusChip(e.status)}${e.failedNode ? `<small class="ax-fail">at ${esc(e.failedNode)}</small>` : ''}</td>
         ${o.showWorkflow ? `<td><strong>${esc(e.workflowName)}</strong></td>` : ''}
         ${o.showSubject ? `<td>${e.subject ? `<strong>${esc(e.subject.event)}</strong>${e.subject.key ? `<small class="ax-key">${esc(e.subject.key)}</small>` : ''}` : '<span class="ax-dim">—</span>'}</td>` : ''}
         ${o.showMode === false ? '' : `<td>${AutoUI.modeChip(e.mode)}</td>`}
         <td class="nowrap" title="${esc(AutoUI.abs(e.startedAt))}">${esc(AutoUI.rel(e.startedAt))}</td><td class="nowrap">${e.status === 'running' ? '…' : AutoUI.dur(e.durationMs)}</td>
-        ${o.showSubject ? '' : `<td>${esc(e.trigger)}</td>`}<td class="nowrap">${e.mode === 'live' ? `v${e.versionNo}` : '<span class="ax-dim" title="Test runs use the draft as it was when you pressed Execute">Draft copy</span>'}</td>
-        <td class="nowrap ax-dim">${esc(AutoUI.expiry(e))}</td></tr>`).join('')}</tbody></table></div>`;
+        ${o.showSubject ? '' : `<td>${esc(e.trigger)}</td>`}${o.compact ? '' : `<td class="nowrap">${e.mode === 'live' ? `v${e.versionNo}` : '<span class="ax-dim" title="Test runs use the draft as it was when you pressed Execute">Draft copy</span>'}</td>
+        <td class="nowrap ax-dim">${esc(AutoUI.expiry(e))}</td>`}</tr>`).join('')}</tbody></table></div>`;
   }
   const wireRows = (el, open) => el.querySelectorAll('[data-eid]').forEach((r) => { r.addEventListener('click', () => open(r.dataset.eid)); r.addEventListener('keydown', (e) => { if (e.key === 'Enter') open(r.dataset.eid); }); });
 
@@ -111,19 +111,25 @@ const Automation = (() => {
     paint(); load();
   }
 
-  /* ================================================================ module runs: the list inside Tasks, Projects, ... */
-  /** The workflows whose TRIGGER belongs to this module, newest first. Live runs by default; test runs on request. */
-  async function moduleRuns(el, ctx, { module, from }) {
+  /* ================================================================ runs of ONE record: shown on each task and each project */
+  const runCache = new Map();
+  /**
+   * The live runs that happened because of events on this record, newest first.
+   * subjectId = one task or one project. projectKey = a project AND its tasks (the project's Automation tab).
+   */
+  async function recordRuns(el, ctx, { subjectId = '', projectKey = '', noun, backLabel, onCount }) {
     await AutoUI.load();
-    const label = AutoUI.moduleLabel(module);
-    const s = { rows: null, test: false };
-    const paint = () => { el.innerHTML = `<section class="panel ax-mr"><div class="ax-mr-h"><div><h2>Automation runs</h2><p>Workflows that started from a ${esc(label)} event, newest first. A run belongs here because of its trigger node.</p></div>
-        <div class="ax-mr-r"><label class="ax-check"><input type="checkbox" id="mr-test" ${s.test ? 'checked' : ''}> Include test runs</label><a class="py-btn py-btn--secondary" href="${base(ctx)}">${ico('zap', 14)} Open Automation</a></div></div>
-        ${s.rows?.length ? execTable(s.rows, { showWorkflow: true, showSubject: true, showMode: s.test })
-          : `<div class="ax-empty"><h3>${s.rows ? `No workflow has run for ${esc(label)} yet` : 'Loading…'}</h3>${s.rows ? `<p>Create a workflow with a ProjectY Event trigger for a ${esc(label)} event and publish it. Its runs will be listed here.</p>` : ''}</div>`}</section>`;
-      el.querySelector('#mr-test').addEventListener('change', (e) => { s.test = e.target.checked; load(); });
-      wireRows(el, (id) => Router.navigate(`/p/${ctx.slug}/automation/executions/${id}?from=${from || module}`)); };
-    const load = async () => { s.rows = await AutomationApi.listExecutions(ctx.portal.id, { module, mode: s.test ? '' : 'live' }); paint(); };
+    const pid = ctx.portal.id, cacheKey = `${pid}:${subjectId || 'project:' + projectKey}`;
+    const back = '#' + location.hash.replace(/^#/, '');
+    const s = { rows: runCache.get(cacheKey) || null }; let alive = 0;
+    const paint = () => { if (!el.isConnected) return;
+      el.innerHTML = `<section class="panel ax-mr"><div class="ax-mr-h"><div><h2>Automation runs${s.rows?.length ? ` <span class="tab-count">${s.rows.length}</span>` : ''}</h2><p>Workflows that ran because of something that happened to this ${esc(noun)}${projectKey ? ' or to its tasks' : ''}, newest first.</p></div>
+          <div class="ax-mr-r"><a class="py-btn py-btn--secondary" href="${base(ctx)}">${ico('zap', 14)} Open Automation</a></div></div>
+        ${s.rows?.length ? execTable(s.rows, { showWorkflow: true, showSubject: true, showMode: false, compact: true })
+          : `<div class="ax-empty"><h3>${s.rows ? `No workflow has run for this ${esc(noun)} yet` : 'Loading…'}</h3>${s.rows ? `<p>When something happens to it (for example its status changes), published workflows that listen for that event run, and each run is listed here.</p>` : ''}</div>`}</section>`;
+      wireRows(el, (id) => Router.navigate(`/p/${ctx.slug}/automation/executions/${id}?back=${encodeURIComponent(back)}&label=${encodeURIComponent(backLabel)}`)); };
+    const load = async () => { try { s.rows = await AutomationApi.listExecutions(pid, { subjectId, projectKey, mode: 'live' }); runCache.set(cacheKey, s.rows); } catch (e) { s.rows = s.rows || []; } onCount?.(s.rows.length); paint();
+      if (el.isConnected && (s.rows.some((r) => r.status === 'running') || alive++ < 3)) setTimeout(() => el.isConnected && load(), 1500); }; // a change made just now may still be starting its workflow
     paint(); load();
   }
 
@@ -132,8 +138,8 @@ const Automation = (() => {
     await AutoUI.load(); const eid = ctx.params.eid;
     let ex; try { ex = await AutomationApi.getExecution(ctx.portal.id, eid); } catch (e) { el.innerHTML = `<div class="users-page auto-page"><div class="ax-empty"><h3>Execution not found</h3><p>It may have been deleted or expired.</p><a class="py-btn py-btn--secondary" href="${base(ctx)}/executions">Back to executions</a></div></div>`; return; }
     const from = ctx.query.from || '';
-    const backHref = from.startsWith('wf:') ? `${base(ctx)}/workflows/${from.slice(3)}?tab=executions` : from === 'tasks' ? `#/p/${ctx.slug}/tasks?tab=automation` : from === 'projects' ? `#/p/${ctx.slug}/projects?tab=automation` : `${base(ctx)}/executions`;
-    const backText = from.startsWith('wf:') ? 'Workflow executions' : from === 'tasks' ? 'Tasks' : from === 'projects' ? 'Projects' : 'Executions';
+    const backHref = ctx.query.back || (from.startsWith('wf:') ? `${base(ctx)}/workflows/${from.slice(3)}?tab=executions` : `${base(ctx)}/executions`);
+    const backText = ctx.query.label || (from.startsWith('wf:') ? 'Workflow executions' : 'Executions');
     const data = { nodes: ex.snapshot.nodes, connections: ex.snapshot.connections };
     const stat = {}; for (const r of ex.runs) { const c = stat[r.nodeUid] || { runs: 0 }; stat[r.nodeUid] = { status: r.status === 'error' && r.continuedOnError ? 'success' : r.status, ms: r.durationMs, ports: r.ports, runs: c.runs + 1 }; }
     const passed = () => new Set(data.connections.filter((c) => stat[c.from.uid]?.ports.includes(c.from.port) && stat[c.to.uid]).map((c) => c.id));
@@ -387,5 +393,5 @@ const Automation = (() => {
     if (!wf.nodes.length && canManage) setTimeout(() => openPalette(), 250);
   }
 
-  return { list, executions, execution, editor, moduleRuns, tabsNav };
+  return { list, executions, execution, editor, recordRuns, tabsNav };
 })();

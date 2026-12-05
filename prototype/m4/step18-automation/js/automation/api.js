@@ -115,7 +115,7 @@ const AutomationApi = (() => {
     const snapshot = snap(wf); const startedAt = startAt ?? Date.now();
     const tnode = triggerOf(wf); const module = tnode ? Cat.moduleOfTrigger(tnode) : null; // only the trigger node decides
     const evData = triggerData ?? (module ? sampleFor(tnode) : null);
-    const subject = module && evData ? { type: evData.aggregateType, id: evData.aggregateId, key: evData.payload?.taskKey ?? evData.payload?.projectKey ?? null, event: evData.type } : null;
+    const subject = module && evData ? { type: evData.aggregateType, id: evData.aggregateId, key: evData.payload?.taskKey ?? evData.payload?.projectKey ?? null, projectKey: evData.payload?.projectKey ?? null, event: evData.type } : null;
     const exec = { id: id('ex'), portalId, workflowId: wf.id, workflowName: wf.name, mode, status: 'running', versionNo, trigger: triggerLabel(wf, mode), module, subject, startedAt, finishedAt: null, durationMs: null, error: null,
       expiresAt: expiresFor(wf, mode, startedAt), retention: wf.retention?.[mode] ?? 'forever', upTo: upToUid || null, snapshot };
     adb.executions.push(exec); save();
@@ -185,22 +185,37 @@ const AutomationApi = (() => {
     const w4 = blank(portalId, 'Flag projects put on hold');
     w4.nodes = [
       N(U('d1'), 'projecty.trigger.project', 'Project status changed', 40, 150, { eventType: 'ProjectStatusChanged', projectKey: '' }),
-      N(U('d2'), 'projecty.flow.if', 'Put on hold?', 300, 150, { conditions: { combinator: 'AND', rules: [{ left: '{{ $.getLatestNodeData("Project status changed").data.payload.toStatus }}', type: 'string', op: 'equals', right: 'ON_HOLD' }] } }),
+      N(U('d2'), 'projecty.flow.if', 'Put on hold?', 300, 150, { conditions: { combinator: 'AND', rules: [{ left: '{{ $.getLatestNodeData("Project status changed").data.payload.toStatus }}', type: 'string', op: 'equals', right: 'On Hold' }] } }),
       N(U('d3'), 'projecty.network.http', 'Tell the project owner', 580, 60, { method: 'POST', url: 'https://hooks.example.com/project-hold', bodyType: 'json', body: '{ "project": "{{ $.getLatestNodeData("Project status changed").data.payload.projectKey }}", "status": "on hold" }', query: [], headers: [] }),
       N(U('d4'), 'projecty.code.js', 'Ignore', 580, 240, { code: 'return { ignored: true };' }),
     ];
     w4.connections = [C(U('d1'), 'main', U('d2')), C(U('d2'), 'true', U('d3')), C(U('d2'), 'false', U('d4'))];
     w4.status = 'active'; w4.activeVersion = 1; w4.versions = [{ no: 1, publishedAt: t0 - 4 * DAY, publishedBy: 'Sara Whitfield', snapshot: snap(w4) }]; w4.revision = 2;
-    for (const w of [w1, w2, w3, w4]) { w.updatedAt = t0 - 3600000; adb.workflows.push(w); }
+    // 5. Task status changed -> describe it -> post (so moving a task in the Tasks module really starts a run)
+    const w5 = blank(portalId, 'Announce task status changes');
+    w5.nodes = [
+      N(U('e1'), 'projecty.trigger.task', 'Task status changed', 40, 150, { eventType: 'TaskStatusChanged', projectKey: '' }),
+      N(U('e2'), 'projecty.code.js', 'Describe the change', 300, 150, { code: 'const e = $.getLatestNodeData("Task status changed").data;\nreturn { line: `${e.payload.taskKey} moved to ${e.payload.toStatus} (by ${e.actor.name})` };' }),
+      N(U('e3'), 'projecty.network.http', 'Post to the channel', 570, 150, { method: 'POST', url: 'https://hooks.example.com/status', bodyType: 'json', body: '{ "text": "{{ $.getLatestNodeData("Describe the change").data.line }}" }', query: [], headers: [] }),
+    ];
+    w5.connections = [C(U('e1'), 'main', U('e2')), C(U('e2'), 'main', U('e3'))];
+    w5.status = 'active'; w5.activeVersion = 1; w5.versions = [{ no: 1, publishedAt: t0 - 3 * DAY, publishedBy: 'Sara Whitfield', snapshot: snap(w5) }]; w5.revision = 2;
+    for (const w of [w1, w2, w3, w4, w5]) { w.updatedAt = t0 - 3600000; adb.workflows.push(w); }
 
-    // history, produced by the engine itself (instant mode, stamped in the past)
+    // history, produced by the engine itself (instant mode, stamped in the past). Tied to REAL tasks and projects of this portal, so each record's page shows its own runs.
+    let projects = [], tasks = [];
+    try { projects = await Store.projects(portalId); const all = await Store.allTasks(portalId, { scope: 'all' }); const pk = Object.fromEntries(projects.map((p) => [p.id, p.key])); tasks = all.tasks.filter((t) => pk[t.projectId]).slice(0, 6).map((t) => ({ id: t.id, key: t.key, projectKey: pk[t.projectId] })); } catch (e) { /* signed out or no access: use sample ids */ }
+    if (!tasks.length) tasks = ['tsk_8841', 'tsk_8802', 'tsk_8870', 'tsk_8813'].map((id, i) => ({ id, key: 'WEB-T' + (41 + i), projectKey: 'WEB' }));
+    if (!projects.length) projects = [{ id: 'prj_web', key: 'WEB' }, { id: 'prj_api', key: 'API' }, { id: 'prj_mob', key: 'MOB' }];
     const live = (w, daysAgo, hour, data) => runInto(portalId, w, { mode: 'live', versionNo: 1, instant: true, startAt: t0 - daysAgo * DAY - hour * 3600000, triggerData: data });
-    const ev = (taskId) => ({ ...Cat.EVENT_SAMPLES.TaskCreated, aggregateId: taskId, payload: { ...Cat.EVENT_SAMPLES.TaskCreated.payload, taskKey: 'WEB-T' + (taskId.slice(-2)) } });
-    const pev = (projectKey, toStatus) => ({ ...Cat.EVENT_SAMPLES.ProjectStatusChanged, aggregateId: 'prj_' + projectKey.toLowerCase(), payload: { projectKey, fromStatus: 'ACTIVE', toStatus } });
-    const live4 = (daysAgo, hour, data) => runInto(portalId, w4, { mode: 'live', versionNo: 1, instant: true, startAt: t0 - daysAgo * DAY - hour * 3600000, triggerData: data });
-    await live4(3, 4, pev('WEB', 'ON_HOLD')); await live4(2, 6, pev('API', 'COMPLETED')); await live4(0, 5, pev('MOB', 'ON_HOLD'));
-    await live(w1, 4, 2, ev('tsk_8841')); await live(w1, 3, 5, ev('tsk_8802')); await live(w1, 2, 1, ev('tsk_8841')); await live(w1, 1, 7, ev('tsk_8870')); await live(w1, 0, 3, ev('tsk_8813'));
-    await runInto(portalId, w1, { mode: 'test', instant: true, startAt: t0 - 5 * DAY - 7200000, triggerData: ev('tsk_8841') });
+    const ev = (t) => ({ ...Cat.EVENT_SAMPLES.TaskCreated, aggregateId: t.id, payload: { ...Cat.EVENT_SAMPLES.TaskCreated.payload, taskKey: t.key, projectKey: t.projectKey } });
+    const pev = (p, toStatus) => ({ ...Cat.EVENT_SAMPLES.ProjectStatusChanged, aggregateId: p.id, payload: { projectKey: p.key, fromStatus: 'Active', toStatus } });
+    const when = [[4, 2], [3, 5], [2, 1], [1, 7], [0, 3], [0, 1]];
+    for (let i = 0; i < Math.min(tasks.length, 6); i++) await live(w1, when[i][0], when[i][1], ev(tasks[i]));
+    for (let i = 0; i < Math.min(projects.length, 3); i++) await live(w4, [3, 2, 0][i], [4, 6, 5][i], pev(projects[i], ['On Hold', 'Completed', 'On Hold'][i]));
+    const sev = (t, from, to) => ({ ...Cat.EVENT_SAMPLES.TaskStatusChanged, aggregateId: t.id, actor: { userId: 'u1', name: 'Sara Whitfield' }, payload: { projectKey: t.projectKey, taskKey: t.key, fromStatus: from, toStatus: to } });
+    await live(w5, 2, 3, sev(tasks[0], 'Open', 'In Progress')); await live(w5, 1, 2, sev(tasks[1] || tasks[0], 'Open', 'In Progress')); await live(w5, 0, 2, sev(tasks[0], 'In Progress', 'Closed'));
+    await runInto(portalId, w1, { mode: 'test', instant: true, startAt: t0 - 5 * DAY - 7200000, triggerData: ev(tasks[0]) });
     await runInto(portalId, w2, { mode: 'test', instant: true, startAt: t0 - 2 * DAY });
     const broken = clone(w2); broken.nodes.find((n) => n.uid === U('b2')).parameters.url = 'https://api.example.com/error';
     await runInto(portalId, broken, { mode: 'test', instant: true, startAt: t0 - 1 * DAY - 3600000 });
@@ -261,9 +276,9 @@ const AutomationApi = (() => {
     },
     sampleTrigger: (portalId, wid, draft) => { const w = wfOf(portalId, wid); const t = (draft?.nodes ?? w.nodes).find((n) => Cat.isTrigger(n.typeUid)); return t ? sampleFor(t) : null; },
 
-    /** `module` ('tasks', 'projects', ...) lists the runs whose trigger belongs to that module; `subjectId` narrows to one record (one task, one project). Newest first. */
-    listExecutions: async (portalId, { workflowId = '', mode = '', status = '', module = '', subjectId = '' } = {}) => { await ensure(portalId); return call(() => { sweep();
-      return adb.executions.filter((e) => e.portalId === portalId && (!workflowId || e.workflowId === workflowId) && (!mode || e.mode === mode) && (!status || e.status === status) && (!module || e.module === module) && (!subjectId || e.subject?.id === subjectId)).sort((a, b) => b.startedAt - a.startedAt).map(summarize); }); },
+    /** `subjectId` lists the runs about ONE record (one task, one project); `projectKey` lists the runs about a project and its tasks; `module` lists the runs of one module. Newest first. */
+    listExecutions: async (portalId, { workflowId = '', mode = '', status = '', module = '', subjectId = '', projectKey = '' } = {}) => { await ensure(portalId); return call(() => { sweep();
+      return adb.executions.filter((e) => e.portalId === portalId && (!workflowId || e.workflowId === workflowId) && (!mode || e.mode === mode) && (!status || e.status === status) && (!module || e.module === module) && (!subjectId || e.subject?.id === subjectId) && (!projectKey || e.subject?.projectKey === projectKey)).sort((a, b) => b.startedAt - a.startedAt).map(summarize); }); },
     getExecution: (portalId, eid) => call(() => { const e = execOf(portalId, eid);
       const runs = adb.nodeRuns.filter((r) => r.executionId === eid).sort((a, b) => a.startedAt - b.startedAt).map((r) => ({ nodeUid: r.nodeUid, nodeName: r.nodeName, runIndex: r.runIndex, status: r.status, continuedOnError: !!r.continuedOnError, durationMs: r.durationMs, startedAt: r.startedAt,
         ports: Object.entries(r.outputs || {}).filter(([, d]) => d != null).map(([p]) => p), inputFrom: r.inputFrom }));
@@ -292,6 +307,22 @@ const AutomationApi = (() => {
       if (!Object.keys(map).length) return { ok: false, noData: true, error: 'Run the workflow once to see results here.' };
       return AutomationEngine.preview(wf, map, input, text);
     }),
+    /**
+     * Something happened in ProjectY (the Store calls this after a task or project change, like the Kafka consumer will).
+     * Every PUBLISHED workflow whose trigger is this event (and project filter) starts a LIVE run on its published version.
+     */
+    publishEvent: async (portalId, { type, aggregateType, aggregateId, payload, actor }) => {
+      await ensure(portalId);
+      const env = { eventId: uuid(), type, version: 1, occurredAt: new Date().toISOString(), portalId, aggregateType, aggregateId, actor, payload };
+      const started = [];
+      for (const w of adb.workflows.filter((x) => x.portalId === portalId && x.status === 'active')) {
+        const ver = w.versions.find((v) => v.no === w.activeVersion); const t = ver?.snapshot.nodes.find((n) => Cat.isTrigger(n.typeUid)); if (!t || !Cat.moduleOfTrigger(t)) continue;
+        const p = { ...Cat.defaults(t.typeUid), ...t.parameters };
+        if (p.eventType !== type || (p.projectKey && p.projectKey !== payload.projectKey)) continue;
+        started.push(runInto(portalId, { ...ver.snapshot, retention: w.retention }, { mode: 'live', versionNo: ver.no, triggerData: env }));
+      }
+      return Promise.all(started);
+    },
     newUid: uuid,
     retentionLabel: (rid) => Cat.RETENTION_OPTIONS.find((o) => o.id === rid)?.label ?? rid,
   };
