@@ -18,6 +18,9 @@ Let other systems and developers read and act on ProjectY data, and connect Proj
 - **API-BR-04** API changes within a version are additive only. Breaking changes need a new version, with 6 months of overlap.
 - **API-BR-05** Token creation, scope changes, and app authorizations are audited.
 
+## 3a. First slice: API keys (built, 2026-12-06)
+Personal API tokens became **API keys** (Settings → Developer). A key belongs to one portal, acts as the member who created it, and carries only the permissions ticked at creation, never more than that member has now. It is sent as `Authorization: Bearer pyk_...`. Only endpoints marked `@PublicApi` accept a key (Work: projects, tasks, task lists, comments, custom field list; Platform: members); others answer 403 `API_KEY_ENDPOINT_NOT_ALLOWED`. The docs are generated from the services (`/api/docs/public`, `/api/work/docs/public`) and shown in Settings → Developer → API docs. Creating and revoking a key is audited (API-BR-05) and published as `ApiKeyCreated` / `ApiKeyRevoked` (see docs/07-events.md). Not built yet: per-key rate limits, last-used time, a versioned URL prefix, phases, issues, time logs.
+
 ## 4. Business events
 `ApiTokenCreated`, `ApiTokenRevoked`, `OAuthAppAuthorized`, `WebhookCreated`, `WebhookDisabled`, `ImportCompleted`, `ExportCompleted`.
 

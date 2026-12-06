@@ -53,6 +53,17 @@ Kafka headers repeat `eventId`, `eventType`, `version` and `portalId`, so a cons
 
 `profileKey` and `permissions` were added to `UserActivated` and `UserProfileChanged` for the Work service, which keeps its own copy of who may do what (no version bump: adding a field is not breaking). Events written before that carry only `profileId`; Flyway `V8` announced every active member again with the new fields (`"backfill": true`), so a consumer that reads from the start ends with the permissions. A new portal's owner now gets a `UserActivated` too.
 
+### API key events
+
+Published by Platform through its outbox, topic `projecty.apikey` (aggregate `APIKEY`, message key = key id). Work consumes them (group `work-service`) into its own `api_key_access` table so it can check an API key without calling Platform.
+
+| Event | Raised when | Payload |
+|---|---|---|
+| `ApiKeyCreated` | An Admin creates an API key | `portalId`, `keyId`, `keyHash`, `name`, `permissions` (sorted names), `createdBy`, `expiresAt` (or null) |
+| `ApiKeyRevoked` | A key is revoked | `portalId`, `keyId`, `revokedByUserId` |
+
+`keyHash` is the SHA-256 of the key's secret. This is the one exception to "no tokens in payloads": the secret is 256 random bits, so the hash cannot be turned back into a usable key, and consumers need it to recognise the key. The secret itself never leaves Platform's response to the Admin who created it. Revoking also writes `denylist:apikey:{keyId}` in the shared Redis (1 hour), so a revoked key stops working before every consumer has applied the event.
+
 ### Work service events
 
 Published by `work-service` through its own outbox, topic `projecty.project` (aggregate `PROJECT`, message key = project id). Payloads carry ids and the project key, no personal data.

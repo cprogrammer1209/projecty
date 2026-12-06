@@ -4,7 +4,7 @@
  * Progress counts MVP stories only; V1 and LATER stories are listed but not counted.
  */
 const PLAN_UPDATED = "2026-12-07";
-const NOW = {"step": 18, "layer": "be", "state": "next", "note": "The Automation service (NestJS + MongoDB) and its Angular micro-frontend are built and waiting for your review: backend checked end to end (scripts/e2e.sh, 80 checks) and the UI driven in a browser against the real backend; nothing deployed to the cluster yet and nothing committed. Also waiting: the Kubernetes learning path (steps 0 to 9)."};
+const NOW = {"step": 22, "layer": "fe", "state": "next", "note": "API keys and the API docs are built and checked end to end; waiting for your review. Nothing is pushed or deployed from this step yet."};
 const PHASES = [{"id": 0, "name": "Phase 0 · Foundation", "ms": "M0"}, {"id": 1, "name": "Phase 1 · Core Work Management", "ms": "M1"}, {"id": 2, "name": "Phase 2 · Second Work Type & Findability", "ms": "M2"}, {"id": 3, "name": "Phase 3 · Planning & Time", "ms": "M3"}, {"id": 4, "name": "Phase 4 · Automation & Collaboration", "ms": "M4"}, {"id": 5, "name": "Phase 5 · Insight Layer", "ms": "M5"}, {"id": 6, "name": "Phase 6 · Platform, AI & Commercial", "ms": "M6"}];
 const MILESTONES = [{"id": "M0", "name": "Foundation", "what": "Sign up, create a portal, invite users, log in, assign profiles. Audit and events flowing."}, {"id": "M1", "name": "Usable Core", "what": "Projects, tasks, comments, list and Kanban views, notifications, attachments. First deployable release."}, {"id": "M2", "name": "Core Complete", "what": "Custom fields and layouts, issues, global search, Notification service extracted."}, {"id": "M3", "name": "Planning & Time", "what": "Gantt, calendar, timesheets with approval, utilization, budgets."}, {"id": "M4", "name": "Automation", "what": "Workflow rules, blueprints, SLAs, feeds, forums, wiki. Automation service live."}, {"id": "M5", "name": "Insight", "what": "Reports, dashboards, portfolio view."}, {"id": "M6", "name": "Platform & Commercial", "what": "Public API, webhooks, AI, SSO, plans and billing."}];
 const MODULES = [
@@ -583,15 +583,25 @@ const MODULES = [
   step: 22,
   name: "Integrations & Public API",
   phase: 6,
-  service: "Gateway + Automation",
+  service: "Platform + Work",
   req: 1,
   file: "22-integrations-api.md",
   goal: "Let other systems and developers read and act on ProjectY data, and connect ProjectY to the tools teams already use.",
-  scopeIn: "",
-  scopeOut: "",
+  scopeIn: "API keys (Settings > Developer): create with chosen permissions, list, revoke; a key sent as a bearer token on the public endpoints of Work (projects, tasks, task lists, comments, custom fields) and Platform (members); API docs generated from the services and shown in Settings > Developer > API docs.",
+  scopeOut: "OAuth apps and scopes screens, outgoing webhooks, import and export, per-key rate limits, last-used time on a key, a public gateway and a versioned URL prefix, API keys on the Automation service.",
   layers: {"proto": 0, "be": 0, "fe": 0},
+  history: [{"date": "2026-12-06", "text": "API keys and API docs built (Platform apikey module + V12, Work api_key_access + V6, the Developer pages in the frontend) and checked end to end with curl and a browser."}],
+  decisions: [
+    {"date": "2026-12-06", "text": "A key acts as the member who created it, narrowed to the permissions ticked when creating it, and never more than that member has now (checked on every request). A deactivated or demoted creator makes the key weaker or useless at once (API-BR-01)."},
+    {"date": "2026-12-06", "text": "Keys use the existing permission names; the API a key may call is exactly the endpoints marked @PublicApi (Work: projects, tasks, task lists, comments, custom field list; Platform: members). Anything else answers 403 API_KEY_ENDPOINT_NOT_ALLOWED, and the docs show only those endpoints."},
+    {"date": "2026-12-06", "text": "Sent as Authorization: Bearer pyk_...; the key belongs to one portal, so X-Portal-Id is optional and must match if sent. Only the SHA-256 of the secret is stored; the secret is shown once."},
+    {"date": "2026-12-06", "text": "Platform owns keys and publishes ApiKeyCreated and ApiKeyRevoked on projecty.apikey; Work keeps its own api_key_access copy (like member_access). The event carries the key's hash, which is the one exception to 'no tokens in events' (a hash of 256 random bits cannot be reversed). Revoking also sets a Redis denylist entry so it works at once."},
+    {"date": "2026-12-06", "text": "The docs are generated, not written: each service serves an OpenAPI group named public (/api/docs/public, /api/work/docs/public) with the permission of each endpoint (x-permission); the frontend renders them. The UI was built straight in Angular, without a prototype."}
+  ],
   stories: [
-    
+    {"id": "API-US-01", "tier": "MVP", "text": "As an Admin, I create an API key with the permissions I choose, see my keys, and revoke one.", "proto": "na", "be": "done", "fe": "done"},
+    {"id": "API-US-02", "tier": "MVP", "text": "As a developer, I call the public APIs with the key as a bearer token, and only what its permissions allow works.", "proto": "na", "be": "done", "fe": "na"},
+    {"id": "API-US-03", "tier": "MVP", "text": "As a developer, I read the API docs: each endpoint with its permission, what to send and a sample response.", "proto": "na", "be": "done", "fe": "done"}
   ]
 },
 {
@@ -696,6 +706,7 @@ const MISSED = [
   {"id": "m15", "text": "API documentation for work-service (Swagger, like Platform has)", "why": "Not in the docs. Platform has springdoc; the frontend is built against that contract.", "module": 4, "source": "suggestion"}
 ];
 const CHANGES = [
+  {"when": "2026-12-06", "tag": "added", "title": "API keys and API docs", "body": "Settings > Developer: create API keys with chosen permissions (they act as you, never more), revoke them, and read the docs of the APIs a key can call. Keys work as Authorization: Bearer pyk_... on the public endpoints of Work and Platform. Platform has V12, Work V6, and a new projecty.apikey topic."},
   {"when": "2026-12-07", "tag": "added", "title": "The Automation service is built", "body": "automation-service (NestJS, MongoDB, BullMQ, Kafka) with its REST contract (API.md), end-to-end script (65 checks), Dockerfile, CI, compose, Kubernetes manifests and the Platform permissions (Flyway V11). The Angular micro-frontend (automation-frontend) is a Native Federation remote loaded by the existing frontend. A run is a queued job that a worker walks node by node, saving each node run as its own record; Task, Project and User Event triggers start live runs from Kafka and each task and project lists its own runs. Not built yet: credentials, Split, Merge, Loop and ProjectY action nodes."},
   {"when": "2026-12-07", "tag": "changed", "title": "Automation runs shown on each task and project", "body": "Each task page has an Automation tab (next to Details) and each project an Automation tab listing the live runs caused by events on that record (a project also shows its tasks' runs), newest first. Changing a task or project in the prototype now really starts the published workflows that listen for that event. The module-level Automation tabs in Tasks and Projects were removed."},
   {"when": "2026-12-07", "tag": "changed", "title": "Automation prototype: per-module triggers, full-screen nodes, tidy up, code editor", "body": "ProjectY events are now one trigger node per module (Task Event, Project Event, User Event), grouped by module in the node list. Double-click opens a node full screen: Input (pick any earlier node and click a value to insert it) | settings | Output, with previous and next buttons. A Tidy up button arranges the canvas. The Code node has a full-screen editor with line numbers, colours, auto-indent and the Input and Output panes."},
