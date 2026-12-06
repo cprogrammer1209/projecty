@@ -262,14 +262,14 @@ const Projects = (() => {
     ${ctx.can('TASKS_VIEW') ? `<a href="${base(ctx)}/${esc(id)}/tasks" id="tab-tasks" ${active === 'tasks' ? 'class="active" aria-current="page"' : ''}>Tasks${count == null ? '' : `<span class="tab-count">${count}</span>`}</a>` : ''}
     ${ctx.can('AUTOMATION_VIEW') ? `<a href="${base(ctx)}/${esc(id)}/automation" id="tab-automation" ${active === 'automation' ? 'class="active" aria-current="page"' : ''}>Automation</a>` : ''}</nav>`;
 
-  /** The project's Automation tab: every run caused by an event on this project or on one of its tasks. */
+  /** The project's Automation tab: the runs caused by events on the project itself (a task's runs are on the task's own Automation tab). */
   async function automation(el, ctx) {
     const id = ctx.params.id; let p;
     try { p = await Store.project(ctx.portal.id, id); } catch (err) { el.innerHTML = `<div class="users-page projects-page"><section class="panel"><div class="empty" style="padding:40px 18px"><b>Project not found</b></div></section></div>`; return; }
     el.innerHTML = `<div class="users-page projects-page"><a class="back" href="${base(ctx)}">${icon('arrow-left')}All projects</a>
-      <div class="page-title"><div><div class="ov-key"><span class="key">${esc(p.key)}</span></div><h1>${esc(p.name)}</h1><p>Runs of workflows started by events on this project and its tasks.</p></div></div>
+      <div class="page-title"><div><div class="ov-key"><span class="key">${esc(p.key)}</span></div><h1>${esc(p.name)}</h1><p>Runs of workflows started by events on this project.</p></div></div>
       ${tabs(ctx, id, 'automation')}<div id="auto-host"></div></div>`;
-    Automation.recordRuns(el.querySelector('#auto-host'), ctx, { projectKey: p.key, noun: 'project', backLabel: `Project ${p.key}` });
+    Automation.recordRuns(el.querySelector('#auto-host'), ctx, { subjectId: p.id, noun: 'project', backLabel: `Project ${p.key}` });
   }
 
   function overview(el, ctx) {

@@ -183,20 +183,20 @@ const Automation = (() => {
   const runCache = new Map();
   /**
    * The live runs that happened because of events on this record, newest first.
-   * subjectId = one task or one project. projectKey = a project AND its tasks (the project's Automation tab).
+   * subjectId = one task or one project: a project lists only the runs about the project itself, a task only the runs about that task.
    */
-  async function recordRuns(el, ctx, { subjectId = '', projectKey = '', noun, backLabel, onCount }) {
+  async function recordRuns(el, ctx, { subjectId, noun, backLabel, onCount }) {
     await AutoUI.load();
-    const pid = ctx.portal.id, cacheKey = `${pid}:${subjectId || 'project:' + projectKey}`;
+    const pid = ctx.portal.id, cacheKey = `${pid}:${subjectId}`;
     const back = '#' + location.hash.replace(/^#/, '');
     const s = { rows: runCache.get(cacheKey) || null }; let alive = 0;
     const paint = () => { if (!el.isConnected) return;
-      el.innerHTML = `<section class="panel ax-mr"><div class="ax-mr-h"><div><h2>Automation runs${s.rows?.length ? ` <span class="tab-count">${s.rows.length}</span>` : ''}</h2><p>Workflows that ran because of something that happened to this ${esc(noun)}${projectKey ? ' or to its tasks' : ''}, newest first.</p></div>
+      el.innerHTML = `<section class="panel ax-mr"><div class="ax-mr-h"><div><h2>Automation runs${s.rows?.length ? ` <span class="tab-count">${s.rows.length}</span>` : ''}</h2><p>Workflows that ran because of something that happened to this ${esc(noun)}, newest first.</p></div>
           <div class="ax-mr-r"><a class="py-btn py-btn--secondary" href="${base(ctx)}">${ico('zap', 14)} Open Automation</a></div></div>
         ${s.rows?.length ? execTable(s.rows, { showWorkflow: true, showSubject: true, showMode: false, compact: true })
           : `<div class="ax-empty"><h3>${s.rows ? `No workflow has run for this ${esc(noun)} yet` : 'Loading…'}</h3>${s.rows ? `<p>When something happens to it (for example its status changes), published workflows that listen for that event run, and each run is listed here.</p>` : ''}</div>`}</section>`;
       wireRows(el, (id) => Router.navigate(`/p/${ctx.slug}/automation/executions/${id}?back=${encodeURIComponent(back)}&label=${encodeURIComponent(backLabel)}`)); };
-    const load = async () => { try { s.rows = await AutomationApi.listExecutions(pid, { subjectId, projectKey, mode: 'live' }); runCache.set(cacheKey, s.rows); } catch (e) { s.rows = s.rows || []; } onCount?.(s.rows.length); paint();
+    const load = async () => { try { s.rows = await AutomationApi.listExecutions(pid, { subjectId, mode: 'live' }); runCache.set(cacheKey, s.rows); } catch (e) { s.rows = s.rows || []; } onCount?.(s.rows.length); paint();
       if (el.isConnected && (s.rows.some((r) => r.status === 'running') || alive++ < 3)) setTimeout(() => el.isConnected && load(), 1500); }; // a change made just now may still be starting its workflow
     paint(); load();
   }

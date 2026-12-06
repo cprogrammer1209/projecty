@@ -297,9 +297,9 @@ const AutomationApi = (() => {
     },
     sampleTrigger: (portalId, wid, draft) => { const w = wfOf(portalId, wid); const t = (draft?.nodes ?? w.nodes).find((n) => Cat.isTrigger(n.typeUid)); return t ? sampleFor(t) : null; },
 
-    /** `subjectId` lists the runs about ONE record (one task, one project); `projectKey` lists the runs about a project and its tasks; `module` lists the runs of one module. Newest first. */
-    listExecutions: async (portalId, { workflowId = '', mode = '', status = '', module = '', subjectId = '', projectKey = '' } = {}) => { await ensure(portalId); return call(() => { sweep();
-      return adb.executions.filter((e) => e.portalId === portalId && (!workflowId || e.workflowId === workflowId) && (!mode || e.mode === mode) && (!status || e.status === status) && (!module || e.module === module) && (!subjectId || e.subject?.id === subjectId) && (!projectKey || e.subject?.projectKey === projectKey)).sort((a, b) => b.startedAt - a.startedAt).map(summarize); }); },
+    /** `subjectId` lists the runs about ONE record (one task, or one project and nothing about its tasks); `module` lists the runs of one module. Newest first. */
+    listExecutions: async (portalId, { workflowId = '', mode = '', status = '', module = '', subjectId = '' } = {}) => { await ensure(portalId); return call(() => { sweep();
+      return adb.executions.filter((e) => e.portalId === portalId && (!workflowId || e.workflowId === workflowId) && (!mode || e.mode === mode) && (!status || e.status === status) && (!module || e.module === module) && (!subjectId || e.subject?.id === subjectId)).sort((a, b) => b.startedAt - a.startedAt).map(summarize); }); },
     getExecution: (portalId, eid) => call(() => { const e = execOf(portalId, eid);
       const runs = adb.nodeRuns.filter((r) => r.executionId === eid).sort((a, b) => a.startedAt - b.startedAt).map((r) => ({ nodeUid: r.nodeUid, nodeName: r.nodeName, runIndex: r.runIndex, status: r.status, continuedOnError: !!r.continuedOnError, durationMs: r.durationMs, startedAt: r.startedAt,
         ports: Object.entries(r.outputs || {}).filter(([, d]) => d != null).map(([p]) => p), inputFrom: r.inputFrom }));
