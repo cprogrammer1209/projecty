@@ -34,6 +34,10 @@ not_backend() { # path, pattern that only the backend would return
   local body; body=$(curl -s "$BASE$1")
   if echo "$body" | grep -q "$2"; then bad "$1 returns backend content"; else ok "$1 is not served by a backend"; fi
 }
+check "/api/automation/node-types without token reaches Automation (401)" "$(code $BASE/api/automation/node-types)" 401
+check "an unknown webhook address is answered by Automation (404)" "$(code -X POST $BASE/webhook/00000000000000000000000000000000)" 404
+not_backend /health/ready '"status"'
+not_backend /metrics 'automation_'
 not_backend /actuator/health '"status"'
 not_backend /actuator/health/readiness '"status"'
 not_backend /.well-known/jwks.json '"keys"'
@@ -100,6 +104,31 @@ KEYS=$(kubectl -n $NS exec deploy/redis -- redis-cli --scan --pattern "work:resp
 [ "$KEYS" -ge 1 ] && ok "Redis holds the cached task detail ($KEYS key)" || bad "no work:resp:task key in Redis"
 LISTED=$(curl -s $BASE/api/work/projects -H "$AUTH" -H "$PH" | jq -r --arg id "$PROJECT" '[.data[] | select(.id==$id)] | length')
 check "project list shows the new project" "$LISTED" 1
+
+echo "== Automation: workflow, publish, live webhook, run (needs Platform with Flyway V11 and the automation image)"
+AUTO=$BASE/api/automation
+AUTOH=(-H "$AUTH" -H "$PH" -H 'Content-Type: application/json')
+# the member event Platform -> Kafka -> Automation may need a few seconds
+AS=000; for _ in $(seq 1 30); do AS=$(code $AUTO/node-types "${AUTOH[@]}"); [ "$AS" = 200 ] && break; sleep 1; done
+check "Automation accepts the new member (event from Platform arrived)" "$AS" 200
+WFID=$(curl -s -X POST $AUTO/workflows "${AUTOH[@]}" -d '{"name":"E2E workflow"}' | jq -r '.data.id // empty')
+[ -n "$WFID" ] && ok "workflow created ($WFID)" || bad "workflow not created"
+N1=11111111-1111-4111-8111-111111111111; N2=22222222-2222-4222-8222-222222222222
+REV=$(curl -s $AUTO/workflows/$WFID "${AUTOH[@]}" | jq -r '.data.revision')
+curl -s -X PUT $AUTO/workflows/$WFID "${AUTOH[@]}" -d "{\"name\":\"E2E workflow\",\"revision\":$REV,\"nodes\":[
+  {\"uid\":\"$N1\",\"typeUid\":\"projecty.trigger.webhook\",\"typeVersion\":1,\"name\":\"Webhook\",\"position\":{\"x\":0,\"y\":0},\"parameters\":{\"method\":\"POST\"},\"settings\":{}},
+  {\"uid\":\"$N2\",\"typeUid\":\"projecty.code.js\",\"typeVersion\":1,\"name\":\"Double\",\"position\":{\"x\":300,\"y\":0},\"parameters\":{\"code\":\"return { n: input.body.n * 2 };\"},\"settings\":{}}],
+  \"connections\":[{\"id\":\"c1\",\"from\":{\"uid\":\"$N1\",\"port\":\"main\"},\"to\":{\"uid\":\"$N2\"}}]}" >/dev/null
+LIVEURL=$(curl -s $AUTO/workflows/$WFID "${AUTOH[@]}" | jq -r '.data.nodes[0].computed.liveUrl // empty')
+check "publish" "$(curl -s -X POST $AUTO/workflows/$WFID/publish "${AUTOH[@]}" | jq -r '.data.status')" active
+check "the live webhook address answers (202)" "$(code -X POST "$BASE/webhook/${LIVEURL##*/}" -H 'Content-Type: application/json' -d '{"n":21}')" 202
+RES=""
+for _ in $(seq 1 20); do
+  EXE=$(curl -s "$AUTO/executions?workflowId=$WFID&mode=live" "${AUTOH[@]}" | jq -r '.data.items[0] | select(.status=="success") | .id // empty')
+  [ -n "$EXE" ] && { RES=$(curl -s $AUTO/executions/$EXE/nodes/$N2/runs "${AUTOH[@]}" | jq -r '.data[0].outputs.main.n'); break; }; sleep 1
+done
+check "a worker ran it and the Code node returned 42" "$RES" 42
+curl -s -X POST $AUTO/workflows/$WFID/unpublish "${AUTOH[@]}" >/dev/null
 
 echo "== admin console API"
 ADMIN=$(curl -s -X POST $BASE/api/admin/auth/login -H 'Content-Type: application/json' \

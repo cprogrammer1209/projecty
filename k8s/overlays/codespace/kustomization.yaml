@@ -49,3 +49,10 @@ patches:
       - op: add
         path: /data/PROJECTY_CORS_ALLOWED_ORIGINS
         value: "https://projecty-frontend.vercel.app,http://localhost:4200"
+  - target:
+      kind: ConfigMap
+      name: automation-config
+    patch: |-
+      - op: add
+        path: /data/PROJECTY_CORS_ALLOWED_ORIGINS
+        value: "https://projecty-frontend.vercel.app,http://localhost:4200"

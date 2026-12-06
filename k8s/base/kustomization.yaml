@@ -3,7 +3,10 @@ resources:
   - mailpit
   - redis
   - postgres
+  - mongo
+  - automation-redis
   - kafka
   - platform
   - work
+  - automation
   - ingress.yaml

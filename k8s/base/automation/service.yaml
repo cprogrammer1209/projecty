@@ -1,0 +1,15 @@
+# Only the API pods take traffic. The workers have no Service: nothing calls them.
+apiVersion: v1
+kind: Service
+metadata:
+  name: automation-service
+  labels:
+    app: automation-service
+spec:
+  selector:
+    app: automation-service
+    role: api
+  ports:
+    - name: http
+      port: 8083
+      targetPort: http

@@ -1,0 +1,54 @@
+# The Automation service's job queue (BullMQ). Separate from the shared "redis" cache on purpose: that one is capped and evicts
+# keys (volatile-lru), which would silently lose queued runs. This one never evicts (noeviction) and keeps its data on a volume
+# (append-only file), so queued runs survive a restart.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: automation-redis
+  labels:
+    app: automation-redis
+spec:
+  serviceName: automation-redis
+  replicas: 1
+  selector:
+    matchLabels:
+      app: automation-redis
+  template:
+    metadata:
+      labels:
+        app: automation-redis
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: redis
+          image: redis:7-alpine
+          args: ["redis-server", "--maxmemory-policy", "noeviction", "--appendonly", "yes", "--dir", "/data"]
+          ports:
+            - name: redis
+              containerPort: 6379
+          volumeMounts:
+            - name: data
+              mountPath: /data
+          readinessProbe:
+            exec:
+              command: ["redis-cli", "ping"]
+            periodSeconds: 5
+          livenessProbe:
+            exec:
+              command: ["redis-cli", "ping"]
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 20m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        storageClassName: local-path
+        resources:
+          requests:
+            storage: 1Gi

@@ -59,6 +59,14 @@ BASE=http://<server-ip> k8s/verify.sh        (needs curl, jq, python3, kubectl)
   A private repository would need an image pull secret.
 - If Postgres or Kafka stay `Pending`, no node has the label: `kubectl describe pod postgres-0` shows it in Events.
 
+## The Automation service
+`base/automation` (API and worker Deployments from one image, HPA, PDB), `base/mongo` (single-node replica set, no auth yet) and `base/automation-redis` (the queue).
+- **Why its own Redis:** the shared `redis` evicts keys (`volatile-lru`, 128 MB), which would silently lose queued runs. The queue needs `noeviction` and an append-only file.
+- **Images:** `yuvaraj1102003/projecty-automation-service:production`, built by CI like the others. It also needs a Platform image with Flyway V11 (the `AUTOMATION_*` permissions): until both are published the Automation pods start but members get 403.
+- **Routes:** `/api/automation`, `/webhook` and `/webhook-test` go to it (see `base/ingress.yaml`); `/health`, `/metrics` stay inside the cluster. Webhook nodes show addresses built from `PUBLIC_BASE_URL` in `automation-config`: set it to the gateway's public address.
+- **Data on one node:** Mongo and the queue are StatefulSets, so the dev overlay pins them to the node labelled `projecty/storage=true` like Postgres and Kafka.
+- Scale: `kubectl -n projecty scale deploy/automation-worker --replicas=3` (the HPA owns it normally). A worker that is stopped finishes its runs for up to 60 seconds; a run that is cut off is marked "interrupted".
+
 ## Everyday commands
 ```
 kubectl kustomize k8s/overlays/dev                            print what would be applied

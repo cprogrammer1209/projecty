@@ -1,4 +1,4 @@
-# Routing rules for the gateway. Only /api is exposed: /actuator and /.well-known stay inside the cluster.
+# Routing rules for the gateway. Only /api and the public webhook addresses are exposed: /actuator, /health, /metrics and /.well-known stay inside the cluster.
 # The Angular apps are not part of the cluster: they are hosted separately and only need this gateway's address.
 # Traefik gives a longer path priority over a shorter one, so /api/work wins over /api.
 apiVersion: networking.k8s.io/v1
@@ -17,6 +17,28 @@ spec:
                 name: work-service
                 port:
                   number: 8082
+          - path: /api/automation
+            pathType: Prefix
+            backend:
+              service:
+                name: automation-service
+                port:
+                  number: 8083
+          # The public addresses of Webhook triggers (no login: the portal is found from the stored webhook).
+          - path: /webhook
+            pathType: Prefix
+            backend:
+              service:
+                name: automation-service
+                port:
+                  number: 8083
+          - path: /webhook-test
+            pathType: Prefix
+            backend:
+              service:
+                name: automation-service
+                port:
+                  number: 8083
           - path: /api
             pathType: Prefix
             backend:

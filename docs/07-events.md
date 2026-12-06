@@ -132,6 +132,24 @@ Platform added `TASKS_VIEW`, `TASKS_CREATE`, `TASKS_EDIT`, `TASKS_DELETE` in Fly
 
 Work is also a **consumer**: group `work-service` reads `projecty.member` from the start (`auto-offset-reset: earliest`), drops repeated `eventId`s using its `processed_event` table, and applies `UserActivated`, `UserProfileChanged` and `UserDeactivated` to its `member_access` table.
 
+### Automation service events
+
+Published by `automation-service` (NestJS, MongoDB) through its own outbox (a MongoDB collection with the same envelope; a relay with a Redis leader lock sends the rows to Kafka after the commit). Message key = the aggregate id; payloads carry ids and names of things, never workflow data or run data.
+
+| Event | Topic | Aggregate | Raised when | Payload |
+|---|---|---|---|---|
+| `WorkflowCreated` | `projecty.workflow` | `WORKFLOW` | A workflow is created or duplicated | `portalId`, `workflowId`, `name` (+ `copiedFrom`) |
+| `WorkflowUpdated` | `projecty.workflow` | `WORKFLOW` | A draft is saved (editors autosave, so expect many) | `portalId`, `workflowId`, `revision`, `changes` (`name`, `nodes`, `connections`, `retention`) |
+| `WorkflowPublished` | `projecty.workflow` | `WORKFLOW` | A version is published | `portalId`, `workflowId`, `versionNo`, `triggerType` |
+| `WorkflowUnpublished` | `projecty.workflow` | `WORKFLOW` | A workflow stops being live | `portalId`, `workflowId` |
+| `WorkflowDeleted` | `projecty.workflow` | `WORKFLOW` | A workflow and its runs are deleted | `portalId`, `workflowId`, `name` |
+| `ExecutionStarted` | `projecty.execution` | `EXECUTION` | A run is queued (test or live) | `portalId`, `executionId`, `workflowId`, `mode` |
+| `ExecutionFinished` | `projecty.execution` | `EXECUTION` | A run ends | `portalId`, `executionId`, `workflowId`, `mode`, `status` (`success`, `error`, `canceled`) |
+
+Automation is also a **consumer**, with two groups: `automation-service-access` reads `projecty.member` (permissions and membership, like Work) and `automation-service` reads `projecty.task`, `projecty.project` and `projecty.member` to start LIVE runs of published workflows whose trigger node listens for the event (Task Event, Project Event, User Event nodes). Both start from the beginning, drop repeats by `eventId` (per workflow for triggers, so one failed start is retried alone), ignore unknown types and fields, and only act inside the event's own portal. A run started by an event is stored with the record the event was about (`subject`: type, id, key, project id), so each task and project can list its own runs. Kafka headers `correlationId` and `depth` are honoured: a chain deeper than 5 stops (AUT-BR-03). The Task, Project and User Event nodes use the payload keys documented above (`taskId`, `projectId`, `key`, `fromStatus`, `toStatus`, `userId`, `profileKey`).
+
+Platform added `AUTOMATION_VIEW` (Admin, Manager, Employee), `AUTOMATION_MANAGE` and `AUTOMATION_EXECUTE` (Admin, Manager) in Flyway `V11` (with another backfill of member events).
+
 ## Rules for producers
 
 1. Every service method that creates, updates or deletes portal data publishes in the same transaction through `OutboxWriteService` (`modules/outbox/api`). Never call Kafka directly.
@@ -163,6 +181,8 @@ Redis is not a message bus here and nothing is the source of truth in it, but on
 | Key | Written by | Read by | Value and lifetime |
 |---|---|---|---|
 | `denylist:sid:{sessionId}` | Platform, when a session ends (logout, refresh-token reuse, password reset, support session ended, admin logout) | Platform and Work, in the JWT validator | `1`, for the access-token lifetime (`projecty.token.access-token-ttl`, 15 min) |
+
+The Automation service reads this key too (its own JWT check) and keeps its own keys under `automation:` in two Redis instances: the shared one for the membership cache (`automation:access:{portal}:{user}`) and its own queue Redis (BullMQ, `noeviction`) for jobs, progress channels (`automation:exec:{id}`), the cancel flag and the test-webhook listener.
 
 Every other key belongs to one service and is prefixed with it. Platform: `platform:access:…`, `platform:ratelimit:…`, `platform:user:{id}`, `platform:me:{user}`, `platform:portal:{id}`, `platform:portal-current:{id}`, `platform:portals:{user}`, `platform:portal-me:{portal}:{user}`, `platform:resp:members|profiles|invitations:{portal}[:{version}]` and the versions `platform:members:{portal}:ver`, `platform:invitations:{portal}:ver`. Work: `work:access:…`, `work:defs:{portal}:…`, `work:visible:…`, `work:resp:project|projects|task|tasks:…`, `work:taskproj:{portal}:{task}` and the versions `work:proj:{portal}:{project}:ver`, `work:projtasks:{portal}:{project}:ver`, `work:projlist:{portal}:ver`. Rules:
 - Changing the format of `denylist:sid:` is a breaking change for Work: change both services in one release.

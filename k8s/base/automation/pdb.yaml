@@ -1,0 +1,10 @@
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: automation-api
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: automation-service
+      role: api

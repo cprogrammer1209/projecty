@@ -37,6 +37,41 @@ services:
     labels:
       org.springframework.boot.ignore: "true"
 
+  # The Automation service's database. A single-node replica set, because the service uses transactions (a change and its outbox event
+  # commit together). The healthcheck starts the replica set the first time. Connect from the host with directConnection=true.
+  mongo:
+    image: mongo:8
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all", "--wiredTigerCacheSizeGB", "0.25"]
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD-SHELL", "mongosh --quiet --eval \"try { rs.status().ok } catch (e) { rs.initiate({_id: 'rs0', members: [{_id: 0, host: 'mongo:27017'}]}).ok }\" | grep -q 1"]
+      interval: 5s
+      timeout: 10s
+      retries: 20
+      start_period: 10s
+    labels:
+      org.springframework.boot.ignore: "true"
+
+  # The Automation service's job queue (BullMQ). Separate from the shared cache above because a queue must never lose keys:
+  # noeviction, and the append-only file keeps queued runs across a restart.
+  automation-redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--maxmemory-policy", "noeviction", "--appendonly", "yes"]
+    ports:
+      - "6380:6379"
+    volumes:
+      - automation-redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    labels:
+      org.springframework.boot.ignore: "true"
+
   mailpit:
     image: axllent/mailpit:v1.32.0
     ports:
@@ -193,3 +228,5 @@ volumes:
   postgres-data:
   kafka-data:
   redis-insight-data:
+  mongo-data:
+  automation-redis-data:

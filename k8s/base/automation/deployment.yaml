@@ -1,0 +1,146 @@
+# One image, two Deployments. The API takes requests and streams progress; the workers run workflows, start schedules, read ProjectY
+# events from Kafka and relay the outbox. They scale separately: more workers for more runs, more API pods for more editors.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: automation-api
+  labels:
+    app: automation-service
+    role: api
+spec:
+  # replicas is left out on purpose: the HorizontalPodAutoscaler (hpa.yaml) owns the number of pods.
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: automation-service
+      role: api
+  template:
+    metadata:
+      labels:
+        app: automation-service
+        role: api
+    spec:
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 30
+      initContainers:
+        - name: wait-for-mongo
+          image: busybox:1.37
+          command: ["sh", "-c", "until nc -z mongo 27017; do echo waiting for mongo; sleep 2; done"]
+        - name: wait-for-queue
+          image: busybox:1.37
+          command: ["sh", "-c", "until nc -z automation-redis 6379; do echo waiting for the queue; sleep 2; done"]
+        - name: wait-for-platform
+          image: busybox:1.37
+          command: ["sh", "-c", "until wget -q -O /dev/null http://platform-service:8081/actuator/health/readiness; do echo waiting for platform; sleep 3; done"]
+      containers:
+        - name: automation-service
+          image: yuvaraj1102003/projecty-automation-service:production
+          # CI pushes :production on every push to PROJECTY_PRODUCTION (docker-publish.yml in the service repo); :sha-<commit> is a fixed release.
+          imagePullPolicy: Always
+          ports:
+            - name: http
+              containerPort: 8083
+          env:
+            - name: ROLE
+              value: api
+          envFrom:
+            - configMapRef:
+                name: automation-config
+          lifecycle:
+            preStop:
+              exec:
+                command: ["sleep", "8"]
+          startupProbe:
+            httpGet: { path: /health/live, port: http }
+            periodSeconds: 3
+            failureThreshold: 30
+          readinessProbe:
+            httpGet: { path: /health/ready, port: http }
+            periodSeconds: 10
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet: { path: /health/live, port: http }
+            periodSeconds: 20
+            timeoutSeconds: 3
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 100m
+              memory: 192Mi
+            limits:
+              memory: 512Mi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: automation-worker
+  labels:
+    app: automation-service
+    role: worker
+spec:
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: automation-service
+      role: worker
+  template:
+    metadata:
+      labels:
+        app: automation-service
+        role: worker
+    spec:
+      enableServiceLinks: false
+      # A worker that is stopped finishes the runs it has (up to this long); a run that is cut off is marked "interrupted".
+      terminationGracePeriodSeconds: 60
+      initContainers:
+        - name: wait-for-mongo
+          image: busybox:1.37
+          command: ["sh", "-c", "until nc -z mongo 27017; do echo waiting for mongo; sleep 2; done"]
+        - name: wait-for-queue
+          image: busybox:1.37
+          command: ["sh", "-c", "until nc -z automation-redis 6379; do echo waiting for the queue; sleep 2; done"]
+        - name: wait-for-kafka
+          image: busybox:1.37
+          command: ["sh", "-c", "until nc -z kafka 9092; do echo waiting for kafka; sleep 2; done"]
+      containers:
+        - name: automation-service
+          image: yuvaraj1102003/projecty-automation-service:production
+          imagePullPolicy: Always
+          ports:
+            - name: http
+              containerPort: 8083
+          env:
+            - name: ROLE
+              value: worker
+            - name: WORKER_CONCURRENCY
+              value: "4"
+          envFrom:
+            - configMapRef:
+                name: automation-config
+          startupProbe:
+            httpGet: { path: /health/live, port: http }
+            periodSeconds: 3
+            failureThreshold: 30
+          readinessProbe:
+            httpGet: { path: /health/ready, port: http }
+            periodSeconds: 10
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet: { path: /health/live, port: http }
+            periodSeconds: 20
+            timeoutSeconds: 3
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 150m
+              memory: 256Mi
+            limits:
+              memory: 768Mi
