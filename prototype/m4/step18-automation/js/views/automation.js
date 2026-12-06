@@ -3,6 +3,7 @@
  *   #/p/:slug/automation                         Workflows list
  *   #/p/:slug/automation/executions              every execution (test and live)
  *   #/p/:slug/automation/executions/:eid         one execution: the canvas with what each node did; click a node for its data
+ *   #/p/:slug/automation/variables               portal-wide variables (any node reads one with $.getVariable("name"); a secret is write-only)
  *   #/p/:slug/automation/workflows/:id           the editor (?tab=executions for that workflow's runs)
  * Also: Automation.moduleRuns(), the "Automation runs" list that Tasks and Projects (and any later module) show for the
  * workflows whose TRIGGER belongs to that module, newest first.
@@ -30,7 +31,7 @@ const Automation = (() => {
     return bits.join(' · ') || t.displayName;
   }
 
-  const tabsNav = (ctx, active) => `<nav class="ptabs" aria-label="Automation sections"><a href="${base(ctx)}" ${active === 'workflows' ? 'class="active" aria-current="page"' : ''}>Workflows</a><a href="${base(ctx)}/executions" ${active === 'executions' ? 'class="active" aria-current="page"' : ''}>Executions</a></nav>`;
+  const tabsNav = (ctx, active) => `<nav class="ptabs" aria-label="Automation sections"><a href="${base(ctx)}" ${active === 'workflows' ? 'class="active" aria-current="page"' : ''}>Workflows</a><a href="${base(ctx)}/executions" ${active === 'executions' ? 'class="active" aria-current="page"' : ''}>Executions</a><a href="${base(ctx)}/variables" ${active === 'variables' ? 'class="active" aria-current="page"' : ''}>Variables</a></nav>`;
   const wfStatus = (r) => r.status === 'active' ? `<span class="ax-chip ax-chip--ok"><i></i>Published v${r.activeVersion}</span>${r.hasUnpublishedChanges ? ' <span class="ax-chip ax-chip--warn">Draft changed</span>' : ''}` : '<span class="ax-chip ax-chip--idle"><i></i>Draft</span>';
 
   /* ================================================================ executions table (shared) */
@@ -108,6 +109,73 @@ const Automation = (() => {
       el.querySelector('#f-wf').addEventListener('change', (e) => { s.workflowId = e.target.value; load(); }); el.querySelector('#f-st').addEventListener('change', (e) => { s.status = e.target.value; load(); });
       el.querySelectorAll('[data-mode]').forEach((b) => b.addEventListener('click', () => { s.mode = b.dataset.mode; load(); })); wireRows(el, (id) => go(ctx, `/executions/${id}`)); };
     const load = async () => { s.wfs = s.wfs.length ? s.wfs : await AutomationApi.listWorkflows(ctx.portal.id); s.rows = await AutomationApi.listExecutions(ctx.portal.id, { workflowId: s.workflowId, mode: s.mode, status: s.status }); paint(); };
+    paint(); load();
+  }
+
+  /* ================================================================ variables (portal level) */
+  const VAR_TYPES = [['text', 'Text'], ['number', 'Number'], ['boolean', 'True / false'], ['json', 'JSON']];
+  const varTypeOf = (v) => (typeof v === 'number' ? 'number' : typeof v === 'boolean' ? 'boolean' : v !== null && typeof v === 'object' ? 'json' : 'text');
+  const varText = (v) => (v === null || v === undefined ? '' : typeof v === 'string' ? v : JSON.stringify(v, null, 2));
+  const varShown = (v) => { if (v.secret) return '••••••'; const t = varText(v.value); return t.length > 60 ? t.slice(0, 60) + '…' : t; };
+  async function variables(el, ctx) {
+    await AutoUI.load();
+    const pid = ctx.portal.id; const canManage = ctx.can('AUTOMATION_MANAGE'); const s = { rows: null, error: null };
+    const refer = (name) => AutoFields.variableExpr(name);
+    const render = () => `<div class="users-page projects-page auto-page"><div class="page-title"><div><h1>Automation</h1><p>Values shared by every workflow of this portal. Use one in any field as <code>{{ $.getVariable("name") }}</code>, or in a Code node as <code>$.getVariable("name")</code>.</p></div>
+      <div class="page-actions">${canManage ? `<button class="py-btn py-btn--primary" id="new-var">${icon('plus')}New variable</button>` : ''}</div></div>${tabsNav(ctx, 'variables')}
+      ${s.error ? PY.alertBox(s.error) : ''}
+      <section class="panel">${s.rows?.length ? `<div class="table-wrap"><table class="ax-t"><thead><tr><th>Name</th><th>Value</th><th>Use it as</th><th>Updated</th><th></th></tr></thead><tbody>
+        ${s.rows.map((v) => `<tr><td><strong class="mono">${esc(v.name)}</strong>${v.secret ? '<span class="ax-chip ax-chip--warn">Secret</span>' : ''}${v.description ? `<small class="ax-sub">${esc(v.description)}</small>` : ''}</td>
+          <td class="mono ax-val">${esc(varShown(v))}</td><td><button class="py-btn py-btn--ghost" data-copy="${esc(v.id)}" aria-label="Copy the reference to ${esc(v.name)}">${ico('copy')} Copy</button></td>
+          <td class="nowrap"><span title="${esc(AutoUI.abs(v.updatedAt))}">${esc(AutoUI.rel(v.updatedAt))}</span><small class="ax-sub">${esc(v.updatedBy.name)}</small></td>
+          <td class="ax-more">${canManage ? `<button class="py-btn py-btn--ghost" data-edit="${esc(v.id)}">Edit</button><button class="py-btn py-btn--ghost py-btn--icon" data-del="${esc(v.id)}" aria-label="Delete ${esc(v.name)}">${ico('trash')}</button>` : ''}</td></tr>`).join('')}</tbody></table></div>`
+        : `<div class="ax-empty"><h3>${s.rows ? 'No variables yet' : 'Loading variables…'}</h3>${s.rows ? `<p>Keep a base URL, an API key or any value you reuse in one place, and read it from any workflow.</p>${canManage ? '<button class="py-btn py-btn--primary" data-newempty>Create the first variable</button>' : ''}` : ''}</div>`}</section></div>`;
+    const paint = () => {
+      el.innerHTML = render();
+      el.querySelector('#new-var')?.addEventListener('click', () => form(null)); el.querySelector('[data-newempty]')?.addEventListener('click', () => form(null));
+      el.querySelectorAll('[data-edit]').forEach((b) => b.addEventListener('click', () => form(s.rows.find((v) => v.id === b.dataset.edit))));
+      el.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', () => { const v = s.rows.find((x) => x.id === b.dataset.del);
+        AutoUI.confirmDialog({ title: `Delete "${v.name}"?`, body: 'Workflows that read this variable will fail until it is created again.', label: 'Delete variable', danger: true, onConfirm: async () => { await AutomationApi.deleteVariable(pid, v.id); AutoUI.toast('Variable deleted'); load(); } }); }));
+      el.querySelectorAll('[data-copy]').forEach((b) => b.addEventListener('click', () => { const v = s.rows.find((x) => x.id === b.dataset.copy); AutoUI.copy(refer(v.name), `Copied ${refer(v.name)} (in a Code node use $.getVariable("${v.name}"))`); }));
+    };
+    /** v = null while adding. A secret's value is never sent to the browser, so its field starts empty (empty = keep the stored one). */
+    function form(v) {
+      const f = { name: v?.name ?? '', type: v ? (v.secret ? 'text' : varTypeOf(v.value)) : 'text', value: v && !v.secret ? varText(v.value) : '', secret: !!v?.secret, description: v?.description ?? '' };
+      const ov = document.createElement('div'); ov.className = 'ax-modal';
+      const valueField = () => f.type === 'boolean' ? `<select class="py-select" name="value"><option value="">${v?.secret ? 'Keep the current value' : 'Choose…'}</option><option value="true"${f.value === 'true' ? ' selected' : ''}>true</option><option value="false"${f.value === 'false' ? ' selected' : ''}>false</option></select>`
+        : f.type === 'json' || (f.type === 'text' && !f.secret) ? `<textarea class="py-input mono" name="value" rows="3" autocomplete="off" placeholder="${f.type === 'json' ? '{&quot;region&quot;: &quot;eu&quot;}' : 'Value'}">${esc(f.value)}</textarea>`
+        : `<input class="py-input mono" name="value" autocomplete="off" type="${f.secret ? 'password' : f.type === 'number' ? 'number' : 'text'}" step="any" placeholder="${v?.secret ? 'Leave empty to keep the current secret' : f.type === 'number' ? '42' : 'Value'}" value="${esc(f.value)}">`;
+      ov.innerHTML = `<form class="ax-dialog ax-vform" role="dialog" aria-modal="true" aria-labelledby="axv-t"><h2 id="axv-t">${v ? 'Edit variable' : 'New variable'}</h2>
+        <label class="ax-vf"><span>Name</span><input class="py-input mono" name="name" autocomplete="off" maxlength="60" placeholder="api_base_url" value="${esc(f.name)}"${v ? ' disabled' : ''}><small>Letters, digits and underscores. It cannot be changed later, because workflows refer to it.</small></label>
+        <label class="ax-vf"><span>Type</span><select class="py-select" name="type">${VAR_TYPES.map(([k, l]) => `<option value="${k}"${f.type === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
+        <label class="ax-vf"><span>Value</span><span data-valuebox>${valueField()}</span></label>
+        <label class="ax-vf"><span>Description <em>(optional)</em></span><input class="py-input" name="description" autocomplete="off" maxlength="200" value="${esc(f.description)}"></label>
+        <label class="ax-vc"><input type="checkbox" name="secret"${f.secret ? ' checked' : ''}${v?.secret ? ' disabled' : ''}><span><b>Save as a secret</b><small>${v?.secret ? 'This is a secret: its value is stored encrypted and can only be replaced, never shown.' : 'Once saved, the value can never be viewed again. It is stored encrypted and still works in your workflows; to change it you enter a new value.'}</small></span></label>
+        <div class="py-alert" role="alert" data-err hidden></div>
+        <div class="ax-dialog-actions"><button type="button" class="py-btn py-btn--secondary" data-x>Cancel</button><button type="submit" class="py-btn py-btn--primary">Save</button></div></form>`;
+      document.body.appendChild(ov); const fm = ov.querySelector('form'); const q = (n) => fm.elements[n];
+      const shut = () => { ov.remove(); document.removeEventListener('keydown', esc_); }; const esc_ = (e) => { if (e.key === 'Escape') shut(); }; document.addEventListener('keydown', esc_);
+      ov.addEventListener('mousedown', (e) => { if (e.target === ov) shut(); }); ov.querySelector('[data-x]').addEventListener('click', shut);
+      const repaintValue = () => { f.type = q('type').value; f.secret = q('secret').checked; ov.querySelector('[data-valuebox]').innerHTML = valueField(); };
+      q('type').addEventListener('change', () => { f.value = ''; repaintValue(); }); q('secret').addEventListener('change', repaintValue);
+      const err = (m) => { const b = ov.querySelector('[data-err]'); b.textContent = m; b.hidden = !m; };
+      fm.addEventListener('submit', async (e) => { e.preventDefault(); err('');
+        const raw = q('value').value; let value;
+        if (raw !== '' && (f.type === 'text' || raw.trim() !== '')) {
+          if (f.type === 'number') { if (!Number.isFinite(Number(raw))) return err('That is not a number.'); value = Number(raw); }
+          else if (f.type === 'boolean') value = raw === 'true';
+          else if (f.type === 'json') { try { value = JSON.parse(raw); } catch (x) { return err('That is not valid JSON.'); } }
+          else value = raw;
+        }
+        if (!v && value === undefined) return err('Enter a value.');
+        try {
+          if (v) { const body = { description: q('description').value }; if (value !== undefined) body.value = value; if (q('secret').checked !== v.secret) body.secret = q('secret').checked; await AutomationApi.updateVariable(pid, v.id, body); AutoUI.toast('Variable saved'); }
+          else { await AutomationApi.createVariable(pid, { name: q('name').value.trim(), value, secret: q('secret').checked, description: q('description').value }); AutoUI.toast(q('secret').checked ? 'Secret saved. Its value cannot be viewed again.' : 'Variable created'); }
+          shut(); load();
+        } catch (x) { err(x.message); } });
+      q(v ? 'value' : 'name').focus();
+    }
+    const load = async () => { try { s.rows = await AutomationApi.listVariables(pid); s.error = null; } catch (e) { s.error = e.message; s.rows = s.rows || []; } paint(); };
     paint(); load();
   }
 
@@ -393,5 +461,5 @@ const Automation = (() => {
     if (!wf.nodes.length && canManage) setTimeout(() => openPalette(), 250);
   }
 
-  return { list, executions, execution, editor, recordRuns, tabsNav };
+  return { list, executions, variables, execution, editor, recordRuns, tabsNav };
 })();

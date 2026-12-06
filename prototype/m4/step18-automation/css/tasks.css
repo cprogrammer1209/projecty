@@ -322,3 +322,15 @@
 .lset .swatches { display: grid; grid-template-columns: repeat(4, 28px); gap: 6px; padding: 6px 8px 8px; }
 .lset .swatch { width: 28px; height: 28px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; display: grid; place-items: center; color: #fff; padding: 0; }
 .lset .swatch:hover { border-color: var(--tx); }
+
+/* New task as a side panel (opened from the popup's expand button): the whole task layout in a column on the right */
+.tv-scrim--side { padding-top: 0; justify-content: flex-end; align-items: stretch; background: rgba(12, 16, 24, .18); }
+.tv-modal.tv-side { width: min(480px, 100vw); height: 100%; border-radius: 0; border-width: 0 0 0 1px; display: flex; flex-direction: column; box-shadow: var(--py-shadow-lg); }
+.tv-side .pbody { flex: 1; overflow-y: auto; padding: 18px 22px 20px; }
+.tv-side .sd-h { margin: 18px 0 8px; font: 600 11px/16px var(--py-font-ui); text-transform: uppercase; letter-spacing: .05em; color: var(--py-ink-muted); }
+.tv-side .sd-props { display: grid; gap: 6px; }
+.tv-side .sd-row { display: grid; grid-template-columns: 92px 1fr; align-items: center; gap: 8px; font-size: 12.5px; color: var(--py-ink-muted); }
+.tv-side .sd-row .pp { justify-self: start; max-width: 100%; }
+.tv-side .sd-note { color: var(--py-ink-muted); font-size: 12.5px; margin: 14px 0 0; }
+.tv-side .cf-grid { grid-template-columns: 1fr; gap: 12px; }
+.tv-modal .ph .tb[data-modal] { height: 26px; }

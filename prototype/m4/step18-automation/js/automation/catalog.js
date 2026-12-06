@@ -119,7 +119,7 @@ const AutomationCatalog = (() => {
       description: 'Run JavaScript on the data of the previous node and return a JSON object.', inputs: [{ id: 'main', label: '' }], outputs: [{ id: 'main', label: '' }], supportsSettings: true,
       properties: [
         { name: 'code', displayName: 'JavaScript', type: 'code', required: true, typeOptions: { language: 'javascript', rows: 14 },
-          default: '// "input" is the JSON object from the previous node.\n// "$" reads any earlier node: $.getLatestNodeData("Node name").data\n// Return a JSON object: it becomes this node\'s data.\nreturn { ...input, processedAt: new Date().toISOString() };',
+          default: '// "input" is the JSON object from the previous node.\n// Read any earlier node inside {{ }}: {{ $.getLatestNodeData("Node name").data }}\n// Return a JSON object: it becomes this node\'s data.\nreturn { ...input, processedAt: new Date().toISOString() };',
           description: 'Runs in an isolated sandbox: no network, no require, 5 second limit. console.log output is saved with the run.' },
       ],
     },

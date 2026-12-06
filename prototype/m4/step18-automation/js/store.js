@@ -1073,6 +1073,11 @@ const Store = (() => {
         project: { id: p.id, key: p.key, name: p.name }, layoutName: lay.name };
     }),
     /** Quick add is just { title }; the list defaults to General; a subtask (parentId) lives in its parent's list. Any other field can ride along. */
+    /** The sections and custom fields a NEW task of this project asks for (its task layout), for the full "New task" side panel. Read-only fields are left out: nobody can fill them in. */
+    taskCreateLayout: (portalId, projectId) => call(() => {
+      const { p } = needTaskProject(portalId, projectId), lay = resolveLayout(portalId, projectTaskLayout(portalId, p));
+      return { id: lay.id, name: lay.name, sections: lay.sections.map((x) => ({ ...x, fields: x.fields.filter((d) => !d.readOnly) })).filter((x) => x.fields.length) };
+    }),
     createTask: (portalId, projectId, f) => call(() => {
       const { p, user, m } = needTaskProject(portalId, projectId);
       if (!may(m, 'TASKS_CREATE') || !canWork(p, user, m)) fail('FORBIDDEN', 'Your profile or project role does not allow creating tasks here.');

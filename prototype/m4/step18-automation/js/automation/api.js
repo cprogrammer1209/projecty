@@ -14,6 +14,8 @@
  *   listExecutions / getExecution       GET    /api/automation/executions[/{id}]
  *   getNodeRuns                         GET    .../executions/{id}/nodes/{nodeUid}/runs   (what a click on a node reads)
  *   expressionContext / previewExpression  GET/POST .../workflows/{id}/nodes/{uid}/expression-...
+ *   listVariables / createVariable      GET/POST /api/automation/variables
+ *   updateVariable / deleteVariable     PUT/DELETE /api/automation/variables/{id}   (a secret's value is write-only: never returned)
  * Every record has portalId and another portal's record is "not found", like the real service.
  */
 const AutomationApi = (() => {
@@ -121,11 +123,11 @@ const AutomationApi = (() => {
     adb.executions.push(exec); save();
     onEvent?.({ type: 'started', execution: summarize(exec) });
     const res = await AutomationEngine.execute(snapshot, triggerData ? { data: triggerData } : null, {
-      instant, startAt, upToUid, execution: { id: exec.id, mode },
+      instant, startAt, upToUid, execution: { id: exec.id, mode }, variables: varMap(portalId),
       shouldCancel: () => !!cancelFlags[exec.id],
       onEvent: (ev) => onEvent?.(ev.type === 'node-done' ? { ...ev, run: clone(ev.run) } : { type: ev.type, nodeUid: ev.nodeUid }),
     });
-    for (const r of res.runs) adb.nodeRuns.push({ id: id('nr'), executionId: exec.id, portalId, workflowId: wf.id, ...clone(r) });
+    for (const r of res.runs) adb.nodeRuns.push({ id: id('nr'), executionId: exec.id, portalId, workflowId: wf.id, ...scrubSecrets(portalId, clone(r)) });
     exec.status = res.status; exec.error = res.error ? { nodeUid: res.error.nodeUid, nodeName: res.error.nodeName, message: res.error.message } : null;
     exec.finishedAt = res.finishedAt; exec.durationMs = Math.max(1, res.finishedAt - startedAt);
     delete cancelFlags[exec.id]; save();
@@ -159,7 +161,7 @@ const AutomationApi = (() => {
       N(U('a2'), 'projecty.network.http', 'Get task details', 300, 200, { method: 'GET', url: 'https://api.example.com/tasks/{{ $.getLatestNodeData("Task Event").data.aggregateId }}', query: [], headers: [{ key: 'Accept', value: 'application/json' }] }),
       N(U('a3'), 'projecty.flow.if', 'Is it high priority?', 560, 200, { conditions: { combinator: 'AND', rules: [{ left: '{{ $.getLatestNodeData("Get task details").data.data.priority }}', type: 'string', op: 'equals', right: 'HIGH' }] } }),
       N(U('a4'), 'projecty.network.http', 'Notify the channel', 840, 90, { method: 'POST', url: 'https://hooks.example.com/escalations', bodyType: 'json', body: '{\n  "text": "High priority: {{ $.getLatestNodeData("Get task details").data.data.key }} {{ $.getLatestNodeData("Get task details").data.data.title }}"\n}', query: [], headers: [] }),
-      N(U('a5'), 'projecty.code.js', 'Build summary', 840, 250, { code: 'const task = $.getLatestNodeData("Get task details").data.data;\nconsole.log("Escalating", task.key);\nreturn { key: task.key, line: `${task.key}: ${task.title} (${task.openSubtasks} open sub-tasks)` };' }),
+      N(U('a5'), 'projecty.code.js', 'Build summary', 840, 250, { code: 'const task = {{ $.getLatestNodeData("Get task details").data.data }};\nconsole.log("Escalating", task.key);\nreturn { key: task.key, line: `${task.key}: ${task.title} (${task.openSubtasks} open sub-tasks)` };' }),
       N(U('a6'), 'projecty.code.js', 'Mark as normal', 840, 400, { code: 'return { escalated: false, reason: "priority is not HIGH" };' }),
     ];
     w1.connections = [C(U('a1'), 'main', U('a2')), C(U('a2'), 'main', U('a3')), C(U('a3'), 'true', U('a4')), C(U('a3'), 'true', U('a5')), C(U('a3'), 'false', U('a6'))];
@@ -169,7 +171,7 @@ const AutomationApi = (() => {
     w2.nodes = [
       N(U('b1'), 'projecty.trigger.schedule', 'Every morning', 40, 160, { mode: 'everyDay', time: '09:00', timezone: 'Asia/Kolkata' }),
       N(U('b2'), 'projecty.network.http', 'Fetch overdue orders', 300, 160, { method: 'GET', url: 'https://api.example.com/orders', query: [{ key: 'status', value: 'overdue' }], headers: [] }, { retryOnFail: true, maxTries: 3, waitBetweenTries: 1000 }),
-      N(U('b3'), 'projecty.code.js', 'Count and format', 560, 160, { code: 'const res = $.getLatestNodeData("Fetch overdue orders").data.data;\nreturn { total: res.total, text: `${res.total} orders are overdue` };' }),
+      N(U('b3'), 'projecty.code.js', 'Count and format', 560, 160, { code: 'const res = {{ $.getLatestNodeData("Fetch overdue orders").data.data }};\nreturn { total: res.total, text: `${res.total} orders are overdue` };' }),
       N(U('b4'), 'projecty.network.http', 'Post the digest', 820, 160, { method: 'POST', url: 'https://hooks.example.com/digest', bodyType: 'json', body: '{ "text": "{{ $.getLatestNodeData("Count and format").data.text }}" }', query: [], headers: [] }),
     ];
     w2.connections = [C(U('b1'), 'main', U('b2')), C(U('b2'), 'main', U('b3')), C(U('b3'), 'main', U('b4'))]; w2.revision = 3;
@@ -195,7 +197,7 @@ const AutomationApi = (() => {
     const w5 = blank(portalId, 'Announce task status changes');
     w5.nodes = [
       N(U('e1'), 'projecty.trigger.task', 'Task status changed', 40, 150, { eventType: 'TaskStatusChanged', projectKey: '' }),
-      N(U('e2'), 'projecty.code.js', 'Describe the change', 300, 150, { code: 'const e = $.getLatestNodeData("Task status changed").data;\nreturn { line: `${e.payload.taskKey} moved to ${e.payload.toStatus} (by ${e.actor.name})` };' }),
+      N(U('e2'), 'projecty.code.js', 'Describe the change', 300, 150, { code: 'const e = {{ $.getLatestNodeData("Task status changed").data }};\nreturn { line: `${e.payload.taskKey} moved to ${e.payload.toStatus} (by ${e.actor.name})` };' }),
       N(U('e3'), 'projecty.network.http', 'Post to the channel', 570, 150, { method: 'POST', url: 'https://hooks.example.com/status', bodyType: 'json', body: '{ "text": "{{ $.getLatestNodeData("Describe the change").data.line }}" }', query: [], headers: [] }),
     ];
     w5.connections = [C(U('e1'), 'main', U('e2')), C(U('e2'), 'main', U('e3'))];
@@ -222,7 +224,26 @@ const AutomationApi = (() => {
     await runInto(portalId, w3, { mode: 'test', instant: true, startAt: t0 - 6 * 3600000 });
     adb.seeded[portalId] = true; save();
   }
-  const ensure = async (portalId) => { if (!adb.seeded[portalId]) await seed(portalId); sweep(); };
+  /* ---------- variables: named values any node of any workflow of the portal can read with $.getVariable("name") ---------- */
+  const VAR_NAME = /^[A-Za-z_][A-Za-z0-9_]{0,59}$/;
+  const varOf = (portalId, vid) => (adb.variables || []).find((v) => v.portalId === portalId && v.id === vid) || fail('NOT_FOUND', 'Variable not found.');
+  /** What the browser gets: a secret never carries its value (hasValue says one is stored). */
+  const varView = (v) => ({ id: v.id, name: v.name, secret: v.secret, value: v.secret ? null : clone(v.value), hasValue: v.value !== undefined && v.value !== null, description: v.description, updatedAt: v.updatedAt, updatedBy: { userId: 'usr_me', name: v.updatedBy } });
+  /** name -> real value, for the engine only (the real service reads and decrypts them server side). */
+  const varMap = (portalId) => Object.fromEntries((adb.variables || []).filter((v) => v.portalId === portalId).map((v) => [v.name, clone(v.value)]));
+  /** A secret's value is removed from everything that is saved (node inputs, outputs, logs), like the real service does. */
+  const scrubSecrets = (portalId, run) => {
+    const secrets = (adb.variables || []).filter((v) => v.portalId === portalId && v.secret && typeof v.value === 'string' && v.value.length > 3).map((v) => v.value); if (!secrets.length) return run;
+    let text = JSON.stringify(run); for (const s of secrets) text = text.split(JSON.stringify(s).slice(1, -1)).join('••••••'); return JSON.parse(text);
+  };
+  const seedVariables = (portalId) => {
+    adb.variables = adb.variables || []; adb.varsSeeded = adb.varsSeeded || {}; if (adb.varsSeeded[portalId]) return; adb.varsSeeded[portalId] = true;
+    const at = Date.now() - 3 * DAY;
+    adb.variables.push({ id: id('var'), portalId, name: 'api_base_url', value: 'https://api.example.com', secret: false, description: 'Base address of the orders API', updatedAt: at, updatedBy: 'Priya Nair' },
+      { id: id('var'), portalId, name: 'default_region', value: 'eu', secret: false, description: '', updatedAt: at, updatedBy: 'Priya Nair' },
+      { id: id('var'), portalId, name: 'orders_api_key', value: 'sk_live_demo_8f2c', secret: true, description: 'Bearer token for the orders API', updatedAt: at, updatedBy: 'Priya Nair' });
+  };
+  const ensure = async (portalId) => { if (!adb.seeded[portalId]) await seed(portalId); seedVariables(portalId); sweep(); };
 
   /* ---------- public API ---------- */
   return {
@@ -295,9 +316,10 @@ const AutomationApi = (() => {
       const before = []; const seen = new Set([nodeUid]); let frontier = [nodeUid];
       while (frontier.length) { const next = []; for (const u of frontier) for (const c of wf.connections.filter((x) => x.to.uid === u)) if (!seen.has(c.from.uid)) { seen.add(c.from.uid); next.push(c.from.uid); before.push(c.from.uid); } frontier = next; }
       const nodes = before.map((u) => { const n = wf.nodes.find((x) => x.uid === u); const r = map[u]; return { uid: u, name: n.name, typeUid: n.typeUid, data: r ? clone(Object.values(r.outputs || {}).find((d) => d != null) ?? null) : null }; });
-      return { nodes, functions: [
+      return { nodes, variables: (adb.variables || []).filter((v) => v.portalId === portalId).map((v) => ({ name: v.name, secret: v.secret, value: v.secret ? null : clone(v.value) })), functions: [
         { code: '$.getLatestNodeData("Node name").data', description: 'The JSON object a node returned (its latest run).' },
         { code: '$.getNodeData("node-uid").data', description: 'Same, by the node\'s uid. Keeps working if the node is renamed.' },
+        { code: '$.getVariable("name")', description: 'A portal variable (Automation > Variables).' },
         { code: '$.input', description: 'The JSON object this node received.' }, { code: '$.now', description: 'The current time as text.' },
         { code: '$.workflow.name', description: 'The name of this workflow.' }, { code: '$.execution.mode', description: '"test" or "live".' } ] };
     }),
@@ -305,7 +327,7 @@ const AutomationApi = (() => {
       const w = wfOf(portalId, wid); const wf = { id: w.id, name: draft?.name ?? w.name, nodes: draft?.nodes ?? w.nodes, connections: draft?.connections ?? w.connections }; const map = latestMap(portalId, wid);
       const par = parentOf(wf, nodeUid); const pr = par && map[par.from.uid]; const input = pr ? pr.outputs?.[par.from.port] ?? null : null;
       if (!Object.keys(map).length) return { ok: false, noData: true, error: 'Run the workflow once to see results here.' };
-      return AutomationEngine.preview(wf, map, input, text);
+      return AutomationEngine.preview(wf, map, input, text, varMap(portalId));
     }),
     /**
      * Something happened in ProjectY (the Store calls this after a task or project change, like the Kafka consumer will).
@@ -323,6 +345,17 @@ const AutomationApi = (() => {
       }
       return Promise.all(started);
     },
+    listVariables: async (portalId) => { await ensure(portalId); return call(() => adb.variables.filter((v) => v.portalId === portalId).sort((x, y) => x.name.localeCompare(y.name)).map(varView)); },
+    createVariable: async (portalId, { name, value, secret = false, description = '' }) => { await ensure(portalId); return call(() => {
+      name = String(name || '').trim(); if (!VAR_NAME.test(name)) fail('VALIDATION', 'The name may use letters, digits and underscores, and must not start with a digit.');
+      if (adb.variables.some((v) => v.portalId === portalId && v.name === name)) fail('CONFLICT', `A variable called "${name}" already exists.`);
+      if (value === undefined || value === null || value === '') fail('VALIDATION', 'Enter a value.');
+      const v = { id: id('var'), portalId, name, value: clone(value), secret: !!secret, description: String(description || '').trim(), updatedAt: Date.now(), updatedBy: userName() }; adb.variables.push(v); return varView(v); }); },
+    /** value omitted = keep the stored one (that is how a secret is edited without being shown). A name cannot change: workflows refer to it. */
+    updateVariable: (portalId, vid, { value, secret, description }) => call(() => {
+      const v = varOf(portalId, vid); if (value !== undefined) v.value = clone(value); if (secret !== undefined && !(v.secret && !secret)) v.secret = !!secret; // a secret cannot be made visible again
+      if (description !== undefined) v.description = String(description).trim(); v.updatedAt = Date.now(); v.updatedBy = userName(); return varView(v); }),
+    deleteVariable: (portalId, vid) => call(() => { varOf(portalId, vid); adb.variables = adb.variables.filter((v) => !(v.portalId === portalId && v.id === vid)); return { id: vid }; }),
     newUid: uuid,
     retentionLabel: (rid) => Cat.RETENTION_OPTIONS.find((o) => o.id === rid)?.label ?? rid,
   };

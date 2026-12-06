@@ -164,8 +164,8 @@ body.ndv-open { overflow: hidden; }
 .ndv-uid { background: none; border: 0; padding: 0; cursor: pointer; color: var(--py-ink-muted); font-size: 11px; display: inline-flex; gap: 4px; align-items: center; } .ndv-uid:hover code { background: var(--py-brand-subtle); }
 .ndv-actions { display: flex; gap: 8px; }
 .ndv-banner { background: var(--py-brand-subtle); color: var(--py-ink); font-size: 12px; padding: 8px 18px; border-bottom: 1px solid var(--py-border); }
-.ndv-cols { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(220px, 1fr) minmax(340px, 1.25fr) minmax(220px, 1fr); }
-.ndv-col { display: flex; flex-direction: column; min-width: 0; min-height: 0; } .ndv-col + .ndv-col { border-left: 1px solid var(--py-border); } .ndv-in, .ndv-out { background: var(--py-surface-1); }
+.ndv-cols { flex: 1; min-height: 0; display: grid; grid-template-columns: var(--cols, minmax(220px, 1fr) 8px minmax(340px, 1.25fr) 8px minmax(220px, 1fr)); }
+.ndv-col { display: flex; flex-direction: column; min-width: 0; min-height: 0; }  .ndv-in, .ndv-out { background: var(--py-surface-1); }
 .ndv-ch { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--py-border); min-height: 46px; flex-wrap: wrap; } .ndv-ch h3 { font: 600 13px/18px var(--py-font-ui); margin-right: auto; }
 .ndv-src { font-size: 12px; color: var(--py-ink-muted); } .ndv-runsel { width: auto; height: 28px; }
 .ndv-cb { flex: 1; overflow: auto; padding: 12px 14px; }
@@ -176,7 +176,7 @@ body.ndv-open { overflow: hidden; }
 .ndv-ports i { width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid var(--py-border-control); } .ndv-ports i.got { background: var(--py-status-done); border-color: var(--py-status-done); }
 .ndv-err { border: 1px solid var(--py-status-blocked); background: color-mix(in srgb, var(--py-status-blocked) 8%, transparent); border-radius: 8px; padding: 10px 12px; margin-bottom: 10px; font-size: 13px; } .ndv-err b { color: var(--py-status-blocked); } .ndv-err p { margin: 2px 0 6px; overflow-wrap: anywhere; }
 .ndv-logs { margin-top: 12px; border: 1px solid var(--py-border); border-radius: 8px; background: var(--py-surface-0); } .ndv-logs summary { padding: 7px 10px; cursor: pointer; font: 600 12px/16px var(--py-font-ui); } .ndv-logs pre { margin: 0; padding: 8px 10px; border-top: 1px solid var(--py-border); font: 400 12px/18px var(--py-font-mono); white-space: pre-wrap; } .ndv-logs .ax-json { padding: 8px 10px; border-top: 1px solid var(--py-border); }
-@media (max-width: 980px) { .ndv-cols { grid-template-columns: 1fr; overflow: auto; } .ndv-col { min-height: 300px; } .ndv-col + .ndv-col { border-left: 0; border-top: 1px solid var(--py-border); } }
+@media (max-width: 980px) { .ndv-cols { grid-template-columns: 1fr; overflow: auto; } .ndv-col { min-height: 300px; } .ndv-cols .rs, .ce-body .rs { display: none; } }
 @media (prefers-reduced-motion: reduce) { .axn.st-running, .ax-spin { animation: none; } }
 
 .axc-anim .axn { transition: left .4s cubic-bezier(.3,.7,.3,1), top .4s cubic-bezier(.3,.7,.3,1); }
@@ -185,7 +185,8 @@ body.ndv-open { overflow: hidden; }
 
 .ax-pal-mod { margin-left: 8px; font: 600 9px/1 var(--py-font-ui); letter-spacing: .06em; padding: 3px 5px; border-radius: 4px; background: var(--py-brand-subtle); color: var(--py-brand); vertical-align: 1px; } .ax-pal-d { color: var(--py-ink-muted); font-size: 12px; margin: -2px 4px 4px; }
 /* node details: full screen, with previous / next navigation */
-.ndv-ov { padding: 0; place-items: stretch; background: var(--py-surface-0); } .ndv { width: 100%; height: 100%; max-width: none; border-radius: 0; border: 0; box-shadow: none; }
+/* like n8n: a large popup over the dimmed canvas, not the whole screen */
+.ndv-ov { padding: 4vh 4vw; place-items: center; background: rgba(12,16,24,.6); } .ndv { width: min(1600px, 100%); height: 100%; max-height: 92vh; border-radius: 12px; }
 .ndv-h { align-items: center; gap: 14px; } .ndv-id { display: flex; gap: 12px; align-items: flex-start; flex: 1; min-width: 0; }
 .ndv-nav { display: flex; gap: 6px; align-self: center; } .ndv-navb { display: inline-flex; align-items: center; gap: 6px; max-width: 190px; height: 32px; padding: 0 10px; border: 1px solid var(--py-border-control); border-radius: 7px; background: var(--py-surface-0); color: var(--py-ink); cursor: pointer; font: 500 12px/16px var(--py-font-ui); } .ndv-navb span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ndv-navb:hover:not(:disabled) { background: var(--py-surface-2); border-color: var(--py-brand); } .ndv-navb:disabled { opacity: .45; cursor: not-allowed; }
@@ -197,9 +198,9 @@ body.ndv-open { overflow: hidden; }
 .ce-ov { position: fixed; inset: 0; z-index: 65; background: var(--py-surface-0); display: flex; }
 .ce-win { display: flex; flex-direction: column; width: 100%; height: 100%; }
 .ce-h { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 18px; border-bottom: 1px solid var(--py-border); flex-wrap: wrap; } .ce-h h2 { font: 600 16px/24px var(--py-font-ui); display: inline-block; margin-right: 10px; } .ce-h-r { display: flex; gap: 14px; align-items: center; }
-.ce-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(240px, 24%) minmax(0, 1fr) minmax(240px, 26%); } .ce-body.no-in { grid-template-columns: 0 minmax(0, 1fr) minmax(240px, 26%); } .ce-body.no-out { grid-template-columns: minmax(240px, 24%) minmax(0, 1fr) 0; } .ce-body.no-in.no-out { grid-template-columns: 0 1fr 0; }
-.ce-body.no-in .ce-in, .ce-body.no-out .ce-out { display: none; }
-.ce-side { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--py-surface-1); } .ce-in { border-right: 1px solid var(--py-border); } .ce-out { border-left: 1px solid var(--py-border); }
+.ce-body { flex: 1; min-height: 0; display: grid; grid-template-columns: var(--cols, minmax(240px, 24%) 8px minmax(0, 1fr) 8px minmax(240px, 26%)); }
+.ce-body.no-in .ce-in, .ce-body.no-out .ce-out, .ce-body.no-in .rs[data-rs="0"], .ce-body.no-out .rs[data-rs="1"] { display: none; }
+.ce-side { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--py-surface-1); } 
 .ce-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--py-surface-0); }
 .ce-scroll { flex: 1; overflow: auto; display: grid; grid-template-columns: auto 1fr; align-items: start; font: 400 13.5px/21px var(--py-font-mono); tab-size: 2; }
 .ce-gut { position: sticky; left: 0; z-index: 2; background: var(--py-surface-1); border-right: 1px solid var(--py-border); padding: 14px 10px 14px 14px; text-align: right; color: var(--py-ink-muted); user-select: none; min-height: 100%; } .ce-gut span { display: block; }
@@ -216,3 +217,32 @@ body.ndv-open { overflow: hidden; }
 .td-center.tab-auto > .td-desc, .td-center.tab-auto > #subtasks, .td-center.tab-auto > #discussion { display: none; }
 .td-tabs .tab-count[hidden] { display: none; }
 .ax-mr .ax-t { min-width: 0; } .ax-mr .ax-t td, .ax-mr .ax-t th { padding-left: 10px; padding-right: 10px; }
+
+/* variables */
+.auto-page .mono, .ax-vform .mono { font-family: var(--py-font-mono); }
+.ax-vform { width: min(480px, 100%); display: grid; gap: 12px; }
+.ax-vf { display: grid; gap: 4px; font-weight: 500; font-size: 13px; } .ax-vf small, .ax-vc small { color: var(--py-ink-muted); font-weight: 400; display: block; } .ax-vf em { color: var(--py-ink-muted); font-weight: 400; font-style: normal; }
+.ax-vf .py-input, .ax-vf .py-select { width: 100%; } .ax-vf textarea.py-input { resize: vertical; min-height: 64px; }
+.ax-vc { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; } .ax-vc input { margin-top: 3px; }
+.ax-val { max-width: 280px; overflow-wrap: anywhere; white-space: pre-wrap; }
+.ax-t td .ax-chip { margin-left: 8px; } .ax-t td.ax-more { white-space: nowrap; }
+
+/* resizable panels: the drag handle sits between two panes and doubles as their divider */
+.rs { position: relative; cursor: col-resize; background: var(--py-border); width: 1px; justify-self: center; touch-action: none; outline: 0; }
+.rs::before { content: ''; position: absolute; top: 0; bottom: 0; left: -4px; right: -4px; } /* a wider grab area than the visible line */
+.rs:hover, .rs.on, .rs:focus-visible { background: var(--py-brand); width: 3px; }
+.resizing { user-select: none; cursor: col-resize; } .resizing iframe, .resizing textarea { pointer-events: none; }
+/* code highlighting inside the node view's code field (the same colours as the full-screen editor) */
+.axf-x.has-hl { background: var(--py-surface-0); border-radius: 6px; }
+.axf-x.has-hl .axf-ta { position: relative; z-index: 1; background: transparent !important; color: transparent !important; caret-color: var(--py-ink); white-space: pre; overflow: auto; font: 400 12.5px/19px var(--py-font-mono); padding: 8px 36px 8px 10px; border-color: var(--py-border-control); }
+.axf-x.has-hl .axf-ta::selection { background: color-mix(in srgb, var(--py-brand) 30%, transparent); color: transparent; }
+.axf-hl { position: absolute; inset: 1px; margin: 0; padding: 8px 36px 8px 10px; font: 400 12.5px/19px var(--py-font-mono); white-space: pre; overflow: hidden; pointer-events: none; color: var(--py-ink); border-radius: 5px; } .axf-hl code { font: inherit; }
+/* {{ }} inside code: a reference to an earlier node or a variable, replaced by its value before the code runs */
+.ce-x { color: var(--py-brand); background: var(--py-brand-subtle); border-radius: 3px; box-shadow: 0 0 0 1px color-mix(in srgb, var(--py-brand) 22%, transparent); }
+
+/* Input pane: Nodes | Variables tabs above the data, and the variable list */
+.ndv-intabs { flex-shrink: 0; } .ndv-intabs em { font-style: normal; margin-left: 6px; font-size: 11px; color: var(--py-ink-muted); background: var(--py-surface-2); border-radius: 8px; padding: 0 6px; }
+.ndv-vlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.ndv-vrow { width: 100%; display: flex; align-items: center; gap: 8px; text-align: left; border: 1px solid var(--py-border); background: var(--py-surface-0); border-radius: 8px; padding: 8px 10px; cursor: pointer; color: var(--py-ink); min-width: 0; }
+.ndv-vrow:hover { border-color: var(--py-brand); background: var(--py-brand-subtle); }
+.ndv-vrow code { font: 600 12.5px var(--py-font-mono); } .ndv-vrow .val { margin-left: auto; font: 400 12px var(--py-font-mono); color: var(--py-ink-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }

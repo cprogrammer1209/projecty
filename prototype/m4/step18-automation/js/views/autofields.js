@@ -14,11 +14,13 @@ const AutoFields = (() => {
     const s = el.selectionStart ?? el.value.length, e = el.selectionEnd ?? el.value.length;
     el.value = el.value.slice(0, s) + text + el.value.slice(e); el.selectionStart = el.selectionEnd = s + text.length; el.focus(); el.dispatchEvent(new Event('input', { bubbles: true }));
   }
+  /** `{{ $.getVariable("name") }}`: a portal variable, reached the same way as node data (always inside {{ }}, in a Code node too). */
+  const variableExpr = (name) => `{{ $.getVariable("${name.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}") }}`;
   const pathExpr = (name, path) => `{{ $.getLatestNodeData("${name}").data${path ? (path.startsWith('[') ? path : '.' + path) : ''} }}`;
   /** Insert a value from an earlier node into the field being edited. Returns false if no field is focused. */
   function insertExpression(text) {
     const el = state.focused; if (!el || !document.contains(el)) return false;
-    if (el.dataset.code === '1') text = text.replace(/^\{\{\s*/, '').replace(/\s*\}\}$/, ''); // in code the path is plain JavaScript, no braces
+    // in a Code node the reference keeps its {{ }}: it is replaced by the value before the code runs
     insertAt(el, text); return true;
   }
 
@@ -43,7 +45,7 @@ const AutoFields = (() => {
       case 'boolean': return `<label class="ax-toggle"><input id="${id}" type="checkbox" data-f="${p.name}" ${v ? 'checked' : ''} ${dis}><span aria-hidden="true"></span><em>${v ? 'On' : 'Off'}</em></label>`;
       case 'options': return `<select id="${id}" class="py-select" data-f="${p.name}" ${dis}>${p.options.map((o) => `<option value="${attr(o.value)}"${o.value === v ? ' selected' : ''}>${esc(o.label)}</option>`).join('')}</select>`;
       case 'json': case 'code':
-        return `<div class="axf-x"><textarea id="${id}" class="py-input axf-ta axf-mono${isExpr ? ' is-expr' : ''}" data-f="${p.name}" data-x="${p.expressionAllowed ? 1 : 0}" data-code="${p.type === 'code' ? 1 : 0}" spellcheck="false" rows="${rows || 6}" ${dis}>${esc(v ?? '')}</textarea>${p.type === 'code' && c.openCode ? `<button type="button" class="axf-fx axf-expand" data-expand title="Open the full-screen code editor" aria-label="Open the full-screen code editor">${AutoUI.ico('expand', 14)}</button>` : c.readOnly ? '' : fxBtn(p)}</div>${p.type === 'json' ? '<p class="axf-bad" data-json-err hidden>This is not valid JSON.</p>' : ''}`;
+        return `<div class="axf-x"><textarea id="${id}" class="py-input axf-ta axf-mono${isExpr && p.type !== 'code' ? ' is-expr' : ''}" data-f="${p.name}" data-x="${p.expressionAllowed ? 1 : 0}" data-code="${p.type === 'code' ? 1 : 0}" spellcheck="false" rows="${rows || 6}" ${dis}>${esc(v ?? '')}</textarea>${p.type === 'code' && c.openCode ? `<button type="button" class="axf-fx axf-expand" data-expand title="Open the full-screen code editor" aria-label="Open the full-screen code editor">${AutoUI.ico('expand', 14)}</button>` : c.readOnly ? '' : fxBtn(p)}</div>${p.type === 'json' ? '<p class="axf-bad" data-json-err hidden>This is not valid JSON.</p>' : ''}`;
       case 'readonly': { const val = c.computed?.[p.name] ?? ''; return `<div class="axf-x"><input class="py-input axf-mono" readonly value="${attr(val)}" aria-label="${attr(p.displayName)}"><button type="button" class="axf-fx axf-copy" data-copy="${attr(val)}" title="Copy" aria-label="Copy">${AutoUI.ico('copy', 14)}</button></div>`; }
       case 'keyValueList': {
         const list = Array.isArray(v) ? v : [];
@@ -88,6 +90,7 @@ const AutoFields = (() => {
         ${n.data ? `<button type="button" class="axf-pop-i all" data-ins="${attr(pathExpr(n.name, ''))}">Whole object <code>.data</code></button>${AutoUI.flatten(n.data).map(([p, val]) => `<button type="button" class="axf-pop-i" data-ins="${attr(pathExpr(n.name, p))}"><code>${esc(p)}</code><span>${esc(val.length > 28 ? val.slice(0, 28) + '…' : val)}</span></button>`).join('')}`
           : `<button type="button" class="axf-pop-i all" data-ins="${attr(pathExpr(n.name, ''))}">Insert <code>.data</code> anyway</button><p class="axf-pop-s">Run the workflow once to see its fields here.</p>`}</details>`).join('')
         : '<p class="axf-pop-s">No earlier nodes. Connect this node after another one to read its data.</p>'}
+      ${cx?.variables?.length ? `<p class="axf-pop-h">Variables</p>${cx.variables.map((v) => `<button type="button" class="axf-pop-i" data-ins="${attr(variableExpr(v.name))}"><code>${esc(v.name)}</code><span>${v.secret ? 'secret' : esc((typeof v.value === 'string' ? v.value : JSON.stringify(v.value)).slice(0, 28))}</span></button>`).join('')}` : ''}
       <p class="axf-pop-h">Helpers</p>${(cx?.functions || []).map((f) => `<button type="button" class="axf-pop-i fn" data-ins="${attr('{{ ' + f.code + ' }}')}"><code>${esc(f.code)}</code><span>${esc(f.description)}</span></button>`).join('')}`;
     pop.addEventListener('click', (e) => { const b = e.target.closest('[data-ins]'); if (!b) return; insertAt(input, b.dataset.ins); closePop(); });
   }
@@ -113,12 +116,19 @@ const AutoFields = (() => {
         const name = inp.dataset.f, p = props.find((x) => x.name === name);
         const box = inp.closest('.axf')?.querySelector('.axf-prev');
         if (inp.dataset.x === '1' || inp.dataset.code === '1') inp.addEventListener('focus', () => { state.focused = inp; });
-        if (inp.tagName === 'TEXTAREA' && inp.dataset.code === '1') inp.addEventListener('keydown', (e) => { if (e.key === 'Tab') { e.preventDefault(); insertAt(inp, '  '); } });
+        if (inp.tagName === 'TEXTAREA' && inp.dataset.code === '1') {
+          inp.addEventListener('keydown', (e) => { if (e.key === 'Tab') { e.preventDefault(); insertAt(inp, '  '); } });
+          // coloured code: a <pre> with the highlighted text sits under the transparent textarea and follows its scroll
+          const box2 = inp.closest('.axf-x'), pre = document.createElement('pre'), codeEl = document.createElement('code'); pre.className = 'axf-hl'; pre.setAttribute('aria-hidden', 'true'); pre.appendChild(codeEl);
+          box2.classList.add('has-hl'); box2.insertBefore(pre, inp); inp.setAttribute('wrap', 'off');
+          const paintHl = () => { codeEl.innerHTML = AutoCodeEditor.highlight(inp.value); pre.scrollTop = inp.scrollTop; pre.scrollLeft = inp.scrollLeft; };
+          inp.addEventListener('input', paintHl); inp.addEventListener('scroll', () => { pre.scrollTop = inp.scrollTop; pre.scrollLeft = inp.scrollLeft; }); paintHl();
+        }
         const jsonErr = inp.closest('.axf')?.querySelector('[data-json-err]');
         const onInput = () => {
           let v = inp.type === 'checkbox' ? inp.checked : inp.value;
           if (p.type === 'number') v = inp.value === '' ? '' : Number(inp.value);
-          inp.classList.toggle('is-expr', typeof v === 'string' && v.includes('{{'));
+          if (inp.dataset.code !== '1') inp.classList.toggle('is-expr', typeof v === 'string' && v.includes('{{'));
           if (p.type === 'boolean') inp.nextElementSibling?.nextElementSibling && (inp.nextElementSibling.nextElementSibling.textContent = v ? 'On' : 'Off');
           if (jsonErr) { let bad = false; if (String(v).trim() && !String(v).includes('{{')) { try { JSON.parse(v); } catch (e) { bad = true; } } jsonErr.hidden = !bad; }
           set(name, v, inp.tagName === 'SELECT' || inp.type === 'checkbox' || p.type === 'number');
@@ -159,13 +169,13 @@ const AutoFields = (() => {
     return { paint };
   }
 
-  return { mount, visible, insertExpression, pathExpr, renameRefs, state, closePop };
+  return { mount, visible, insertExpression, pathExpr, variableExpr, renameRefs, state, closePop };
 })();
 
 /* ================================================================================================================ */
 /**
  * The Input pane: pick ANY earlier node in the dropdown, see its data, click a value to insert it into the field being edited
- * (as an expression, or as plain JavaScript in the code editor). Used by the node details view and by the code editor.
+ * (as a {{ }} expression, in a Code node too). Used by the node details view and by the code editor.
  */
 const AutoInput = (() => {
   const { esc } = PY;
@@ -181,11 +191,29 @@ const AutoInput = (() => {
   /** @param ctx { o, state: {src, view}, getRun(), insertHint } */
   function mount(el, ctx) {
     const { o, state } = ctx; const node = o.node;
+    /**
+     * Two tabs above the Input: Nodes (the data of earlier nodes) and Variables (the portal's variables, click one to insert {{ $.getVariable("name") }}
+     * into the field being edited). A secret is listed but its value is never shown. Read-only views (a stored execution) show Nodes only.
+     */
+    let vars = [];
+    const tabsHtml = () => `<div class="ndv-tabs ndv-intabs" role="tablist" aria-label="What to insert"><button type="button" role="tab" data-intab="nodes" class="${state.tab !== 'vars' ? 'on' : ''}">Nodes</button><button type="button" role="tab" data-intab="vars" class="${state.tab === 'vars' ? 'on' : ''}">Variables<em>${vars.length}</em></button></div>`;
+    const showVal = (v) => { if (v.secret) return '••••••'; const t = typeof v.value === 'string' ? v.value : JSON.stringify(v.value); return t.length > 40 ? t.slice(0, 40) + '…' : t; };
+    const varsHtml = () => `<div class="ndv-ch"><h3>Variables</h3><span class="ndv-src">Shared by every workflow of this portal</span></div><div class="ndv-cb">${vars.length ? `<ul class="ndv-vlist">${vars.map((v) => `<li><button type="button" class="ndv-vrow" data-var="${esc(v.name)}" title="${v.secret ? 'Secret: the value is never shown' : 'Insert $.getVariable(&quot;' + esc(v.name) + '&quot;)'}"><code>${esc(v.name)}</code>${v.secret ? '<span class="ax-chip ax-chip--warn">Secret</span>' : ''}<span class="val">${esc(showVal(v))}</span></button></li>`).join('')}</ul>
+      <p class="ax-hint">${esc(ctx.insertHint || 'Click a variable to insert it into the field you are editing in the middle.')}</p>` : '<div class="ax-empty-s">No variables yet. Create them under Automation &gt; Variables.</div>'}</div>`;
+    const wireTabs = () => {
+      el.querySelectorAll('[data-intab]').forEach((b) => b.addEventListener('click', () => { state.tab = b.dataset.intab; refresh(); }));
+      el.querySelectorAll('[data-var]').forEach((b) => b.addEventListener('click', () => { if (!AutoFields.insertExpression(AutoFields.variableExpr(b.dataset.var))) AutoUI.toast('Click into a field first, then click a variable to insert it.'); }));
+    };
     async function refresh() {
       const anc = ancestors(o.wf(), node.uid); const type = AutoUI.typeOf(node.typeUid);
       if (!state.view) state.view = 'table';
+      const tabbed = !o.readOnly && !!o.api?.context;
+      if (tabbed) vars = (await o.api.context(node.uid).catch(() => null))?.variables || [];
+      if (!tabbed) state.tab = 'nodes';
+      if (state.tab === 'vars') { el.innerHTML = tabsHtml() + varsHtml(); wireTabs(); return; }
+      const tabs = tabbed ? tabsHtml() : '';
       if (!anc.length) {
-        el.innerHTML = `<div class="ndv-ch"><h3>Input</h3></div><div class="ndv-cb"><div class="ax-empty-s">${esc(type.kind === 'trigger' ? 'A trigger starts the workflow, so it has no input.' : 'Not connected to another node yet. Connect it after a node to use that node\'s data.')}</div></div>`; return;
+        el.innerHTML = tabs + `<div class="ndv-ch"><h3>Input</h3></div><div class="ndv-cb"><div class="ax-empty-s">${esc(type.kind === 'trigger' ? 'A trigger starts the workflow, so it has no input.' : 'Not connected to another node yet. Connect it after a node to use that node\'s data.')}</div></div>`; wireTabs(); return;
       }
       if (!anc.some((a) => a.node.uid === state.src)) state.src = anc[0].node.uid;
       const src = anc.find((a) => a.node.uid === state.src);
@@ -193,13 +221,14 @@ const AutoInput = (() => {
       if (src.direct && run) { data = run.input; runInfo = run; }
       else { const r = (await o.runsOf(src.node.uid)).at(-1); if (r) { runInfo = r; data = src.direct ? (r.outputs?.[src.port] ?? null) : firstData(r.outputs); } }
       const ins = !o.readOnly;
-      el.innerHTML = `<div class="ndv-ch"><h3>Input</h3><select class="py-select ndv-srcsel" data-src aria-label="Show the data of this earlier node">${anc.map((a) => `<option value="${esc(a.node.uid)}"${a.node.uid === state.src ? ' selected' : ''}>${esc(a.node.name)}${a.direct ? ' (previous)' : ''}</option>`).join('')}</select>
+      el.innerHTML = tabs + `<div class="ndv-ch"><h3>Input</h3><select class="py-select ndv-srcsel" data-src aria-label="Show the data of this earlier node">${anc.map((a) => `<option value="${esc(a.node.uid)}"${a.node.uid === state.src ? ' selected' : ''}>${esc(a.node.name)}${a.direct ? ' (previous)' : ''}</option>`).join('')}</select>
         <span class="ndv-seg" role="group" aria-label="View"><button type="button" data-view="table" class="${state.view === 'table' ? 'on' : ''}">Table</button><button type="button" data-view="json" class="${state.view === 'json' ? 'on' : ''}">JSON</button></span></div>
         <div class="ndv-cb"><div class="ndv-srcmeta">Output of <b>${esc(src.node.name)}</b>${runInfo ? ` · ${AutoUI.statusChip(runInfo.continuedOnError ? 'error' : runInfo.status)}` : ''}</div>
         ${data != null ? (state.view === 'table' ? AutoUI.tableView(data, { insertable: ins }) : AutoUI.jsonView(data, { insertable: ins })) : `<div class="ax-empty-s">${o.runValues ? 'This node did not run in this execution.' : `No data yet. Execute the workflow (or press Execute step) to see what <b>${esc(src.node.name)}</b> returns.`}</div>`}
         ${data != null && ins ? `<p class="ax-hint">${esc(ctx.insertHint || 'Click a value to insert it into the field you are editing in the middle.')}</p>` : ''}</div>`;
       el.querySelector('[data-src]').addEventListener('change', (e) => { state.src = e.target.value; refresh(); });
       el.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => { state.view = b.dataset.view; refresh(); }));
+      wireTabs();
       el.querySelectorAll('[data-path]').forEach((t) => t.addEventListener('click', (e) => {
         e.stopPropagation(); if (!ins) return;
         if (!AutoFields.insertExpression(AutoFields.pathExpr(src.node.name, t.dataset.path))) AutoUI.toast('Click into a field first, then click a value here to insert it.'); }));
@@ -255,13 +284,15 @@ const AutoNdv = (() => {
           <div class="ndv-actions">${o.readOnly ? '' : `<button class="py-btn py-btn--secondary" data-exec ${o.canExecute ? '' : 'disabled'} title="${o.canExecute ? 'Runs the workflow up to this node' : 'You do not have permission to execute'}">${AutoUI.ico('play', 14)} Execute step</button>`}<button class="py-btn py-btn--ghost py-btn--icon" data-close aria-label="Close (Esc)" title="Close (Esc)">${AutoUI.ico('x')}</button></div></header>
         ${o.banner ? `<div class="ndv-banner">${esc(o.banner)}</div>` : ''}
         <div class="ndv-cols">
-          <section class="ndv-col ndv-in" data-inpane></section>
+          <section class="ndv-col ndv-in" data-inpane></section>${AutoSplit.HANDLE}
           <section class="ndv-col ndv-mid"><div class="ndv-tabs" role="tablist"><button role="tab" data-tab="params" class="${ndv.tab === 'params' ? 'on' : ''}">Parameters</button><button role="tab" data-tab="settings" class="${ndv.tab === 'settings' ? 'on' : ''}">Settings</button></div>
-            <div class="ndv-cb ndv-form" data-form></div></section>
+            <div class="ndv-cb ndv-form" data-form></div></section>${AutoSplit.HANDLE2}
           <section class="ndv-col ndv-out"><div class="ndv-ch"><h3>Output</h3>${outputMeta(run)}</div><div class="ndv-cb" data-out></div></section>
         </div>`;
       void portLabel;
+      ndv.split?.destroy(); ndv.split = AutoSplit.attach(el.querySelector('.ndv-cols'), { key: 'py-proto-auto-split-ndv' }); // the same widths for every node
       el.querySelector('[data-close]').addEventListener('click', () => shut());
+      if (!root.dataset.outside) { root.dataset.outside = '1'; root.addEventListener('mousedown', (e) => { if (e.target === root) shut(); }); } // a click on the dimmed canvas closes it, like n8n
       el.querySelector('[data-copy-uid]').addEventListener('click', () => AutoUI.copy(n.uid, 'Node uid copied'));
       el.querySelector('[data-exec]')?.addEventListener('click', async () => { await o.onExecute?.(n.uid); });
       el.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { ndv.tab = b.dataset.tab; paint(); }));

@@ -47,7 +47,7 @@ const AutomationEngine = (() => {
   }
 
   /* ---------- expressions ---------- */
-  function makeDollar({ wf, latestByUid, input, execution }) {
+  function makeDollar({ wf, latestByUid, input, execution, variables = {} }) {
     const uidByName = Object.fromEntries(wf.nodes.map((n) => [n.name, n.uid]));
     const wrap = (run, node) => ({ uid: run.nodeUid, name: node.name, runIndex: run.runIndex, status: run.status, data: clone(Object.values(run.outputs || {}).find((d) => d != null) ?? null) });
     return {
@@ -63,6 +63,11 @@ const AutomationEngine = (() => {
         if (!run) throw new Error(`The node ${uid} has no data yet.`);
         return wrap(run, wf.nodes.find((n) => n.uid === uid));
       },
+      /** A portal-wide variable (Automation > Variables). A secret is readable here like any other: it is only hidden in the screens. */
+      getVariable(name) {
+        if (!Object.prototype.hasOwnProperty.call(variables, name)) throw new Error(`There is no variable called "${name}". Create it under Automation > Variables.`);
+        return clone(variables[name]);
+      },
       input: clone(input ?? null),
       now: new Date().toISOString(),
       workflow: { name: wf.name, id: wf.id },
@@ -76,6 +81,22 @@ const AutomationEngine = (() => {
     if (typeof str !== 'string' || !str.includes('{{')) return str;
     if (isSingleExpr(str)) return evalExpr(str.trim().slice(2, -2), $);
     return str.replace(/\{\{([\s\S]+?)\}\}/g, (_, e) => { const v = evalExpr(e, $); return v == null ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v); });
+  }
+  /**
+   * The Code node: every {{ expression }} in the code is replaced by its value before the code runs (comments are left alone).
+   * Outside a string the value becomes a JavaScript literal (a number, text, true/false, an object: `const t = {{ $.getLatestNodeData("X").data.total }};`).
+   * Inside a string or template literal it becomes the text itself (`"Total: {{ ... }}"`). Plain `$.getLatestNodeData(...)` without braces still works.
+   */
+  function resolveCode(code, $) {
+    const text = (v) => (typeof v === 'string' ? v : v === undefined ? 'undefined' : JSON.stringify(v));
+    return String(code ?? '').replace(/(\/\/[^\n]*|\/\*[\s\S]*?\*\/)|("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`)|\{\{([\s\S]*?)\}\}/g, (m, comment, str, expr) => {
+      if (comment) return m;
+      if (str) {
+        if (!str.includes('{{')) return m; const q = str[0];
+        return str.replace(/\{\{([\s\S]*?)\}\}/g, (_, x) => { const t = text(evalExpr(x, $)); return q === '`' ? t.replace(/[\\`]|\$\{/g, (c) => '\\' + c) : JSON.stringify(t).slice(1, -1).replace(q === "'" ? /'/g : /(?!)/g, "\\'"); });
+      }
+      const v = evalExpr(expr, $); return v === undefined ? 'undefined' : JSON.stringify(v);
+    });
   }
   const asText = (v) => (v == null ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v));
 
@@ -144,7 +165,7 @@ const AutomationEngine = (() => {
     'projecty.code.js': async ({ p, input, $, logs }) => {
       const con = { log: (...a) => logs.push(a.map(fmt).join(' ')), info: (...a) => logs.push(a.map(fmt).join(' ')), warn: (...a) => logs.push('[warn] ' + a.map(fmt).join(' ')), error: (...a) => logs.push('[error] ' + a.map(fmt).join(' ')) };
       let out;
-      try { out = new Function('input', '$', 'console', '"use strict";\n' + p.code)(clone(input), $, con); if (out && typeof out.then === 'function') out = await out; }
+      try { out = new Function('input', '$', 'console', '"use strict";\n' + resolveCode(p.code, $))(clone(input), $, con); if (out && typeof out.then === 'function') out = await out; }
       catch (e) { throw new Error(`Code error: ${e.message}`); }
       if (out === null || typeof out !== 'object' || Array.isArray(out)) throw new Error('The Code node must return a JSON object, for example: return { total: 3 };');
       try { return { main: JSON.parse(JSON.stringify(out)) }; } catch (e) { throw new Error('The returned object cannot be saved as JSON (circular reference?).'); }
@@ -168,11 +189,11 @@ const AutomationEngine = (() => {
   /**
    * @param wf       snapshot { id, name, nodes, connections }
    * @param trigger  { data? } data handed to the trigger node (a webhook call)
-   * @param opts     { instant, startAt, upToUid, shouldCancel, onEvent, execution }
+   * @param opts     { instant, startAt, upToUid, shouldCancel, onEvent, execution, variables }
    * @returns { status: 'success'|'error'|'canceled', runs, error }
    */
   async function execute(wf, trigger, opts = {}) {
-    const { instant = false, upToUid = null, shouldCancel = () => false, onEvent = () => {}, execution = null } = opts;
+    const { instant = false, upToUid = null, shouldCancel = () => false, onEvent = () => {}, execution = null, variables = {} } = opts;
     let vt = opts.startAt ?? Date.now(); // virtual clock for seeding
     const nowMs = () => (instant ? vt : Date.now());
     const nodes = Object.fromEntries(wf.nodes.map((n) => [n.uid, n]));
@@ -207,7 +228,7 @@ const AutomationEngine = (() => {
           let lastErr;
           for (let attempt = 1; attempt <= tries; attempt++) {
             try {
-              const $ = makeDollar({ wf, latestByUid, input, execution });
+              const $ = makeDollar({ wf, latestByUid, input, execution, variables });
               const p = resolveParams(type, { ...Cat.defaults(node.typeUid), ...node.parameters }, $);
               run.resolved = clone(p);
               const o = await BEHAVIOUR[node.typeUid]({ p, input, $, logs: run.logs, node, trigger: node.uid === start.uid ? trigger : null });
@@ -240,9 +261,9 @@ const AutomationEngine = (() => {
   }
 
   /** Evaluate one text against the latest data (the editor's live preview of {{ }}). */
-  function preview(wf, latestByUid, input, text) {
+  function preview(wf, latestByUid, input, text, variables = {}) {
     try {
-      const $ = makeDollar({ wf, latestByUid, input, execution: null });
+      const $ = makeDollar({ wf, latestByUid, input, execution: null, variables });
       const v = resolveText(text, $);
       return { ok: true, value: v === undefined ? null : v };
     } catch (e) { return { ok: false, error: e.message }; }

@@ -448,17 +448,46 @@ const TaskList = (() => {
       closePop();
       const d = defaultsFor(gid, key || activeKey());
       const projs = r.D.projectList.filter((p) => p.canCreate);
-      const m = { projectId: d.projectId || opts.lockedProject || projs[0].id, title: '', desc: '', statusKey: d.statusKey || null, priority: d.priority || 'NONE', ownerIds: d.ownerIds || [], dueDate: d.dueDate || null, listId: d.listId || null, more: false, err: null };
+      const m = { projectId: d.projectId || opts.lockedProject || projs[0].id, title: '', desc: '', statusKey: d.statusKey || null, priority: d.priority || 'NONE', ownerIds: d.ownerIds || [], dueDate: d.dueDate || null, listId: d.listId || null, more: false, err: null, side: false, layout: null, cf: {}, cfErr: {} };
       const el = document.createElement('div'); el.className = 'tv-scrim'; el.id = 'tv-modal'; document.body.appendChild(el);
       const curStatuses = () => r.D.projects[m.projectId].statuses;
       const curStatus = () => curStatuses().find((x) => x.name.toLowerCase() === m.statusKey) || curStatuses().find((x) => x.isDefault) || curStatuses()[0];
       const listsOf = () => r.D.lists.filter((l) => !l.archived && (!opts.portal));
       const close = () => { el.remove(); document.removeEventListener('keydown', onKey, true); };
+      /** The side panel: every field of the project's task layout (sections, custom fields, mandatory marks), not only the quick ones. Built from the same state `m` as the popup, so switching keeps what was typed. */
+      const layoutFields = () => (m.layout?.sections || []).flatMap((x) => x.fields);
+      async function loadLayout() {
+        const forProject = m.projectId; m.layout = null; draw(false);
+        let l; try { l = await Store.taskCreateLayout(portalId, forProject); } catch (err) { l = { name: '', sections: [] }; }
+        if (m.projectId !== forProject || !m.side) return;
+        m.layout = l; for (const d of layoutFields()) if (m.cf[d.apiName] === undefined && d.defaultValue != null) m.cf[d.apiName] = d.defaultValue;
+        draw(false);
+      }
+      const drawSide = (focus) => {
+        const ownerNames = m.ownerIds.map((id) => r.D.people.find((p) => p.userId === id)?.fullName).filter(Boolean);
+        const lst = listsOf().find((l) => l.id === m.listId) || listsOf().find((l) => l.isDefault);
+        const row = (label, k, inner) => `<div class="sd-row"><span class="lab">${label}</span><button type="button" class="pp" data-mp="${k}">${inner}</button></div>`;
+        const people = r.D.people;
+        el.innerHTML = `<form class="tv-modal tv-side" role="dialog" aria-modal="true" aria-label="New task" novalidate>
+          <div class="ph">${projs.length > 1 ? `<select class="py-select" id="nt-project" name="projectId" aria-label="Project">${projs.map((p) => `<option value="${esc(p.id)}"${p.id === m.projectId ? ' selected' : ''}>${esc(p.name)} (${esc(p.key)})</option>`).join('')}</select>` : `<b>${esc(r.D.projects[m.projectId].key)}</b>`}<span class="mut">›</span><span>New task</span><span class="sp"></span><button type="button" class="tb" data-modal title="Back to the quick popup">Popup view</button><button type="button" class="ibtn" data-x aria-label="Close">${ic('x')}</button></div>
+          <div class="pbody"><input class="ttl-in" id="nt-title" name="title" maxlength="${Store.TITLE_MAX}" autocomplete="off" placeholder="Task title" aria-label="Title" value="${esc(m.title)}"><textarea class="desc" id="nt-desc" name="desc" placeholder="Add description…" aria-label="Description" rows="4">${esc(m.desc)}</textarea>
+            <h4 class="sd-h">Properties</h4>
+            <div class="sd-props">${row('Status', 'status', `${statusIcon(curStatus())}${esc(curStatus().name)}`)}${row('Priority', 'priority', `${prioIcon(m.priority)}${m.priority === 'NONE' ? 'None' : esc(PRIO[m.priority])}`)}
+              ${row('Owners', 'owner', `${ownerNames.length ? avatar(ownerNames[0], 16) : avatar(null, 16)}${ownerNames.length ? esc(ownerNames.join(', ')) : 'Unassigned'}`)}${row('Due date', 'due', `${ic('cal')}${m.dueDate ? esc(day(m.dueDate, ctx)) : 'No due date'}`)}
+              ${listsOf().length ? row('List', 'list', `${ic('stack')}${esc(lst?.name || 'List')}`) : ''}</div>
+            ${m.layout ? (m.layout.sections.length ? m.layout.sections.map((sec) => `<h4 class="sd-h">${esc(sec.name)}</h4><div class="cf-grid">${sec.fields.map((d) => `<div class="cf-item${(d.wide ?? ['LONG_TEXT', 'MULTI_PICKLIST'].includes(d.type)) ? ' wide' : ''}">${CustomFields.control(d, m.cf[d.apiName], { people, error: m.cfErr[d.apiName] ?? null })}</div>`).join('')}</div>`).join('')
+              : `<p class="sd-note">The <b>${esc(m.layout.name || 'task')}</b> layout has no extra fields.</p>`) : '<p class="sd-note">Loading the layout’s fields…</p>'}
+            ${m.err ? `<p class="py-field__error">${icon('alert')}${esc(m.err)}</p>` : ''}</div>
+          <div class="pf"><label class="more"><input type="checkbox" id="nt-more" ${m.more ? 'checked' : ''}> Create more</label><button type="button" class="tb" data-x>Cancel</button><button type="submit" class="tb pri" id="nt-create">Create task</button></div></form>`;
+        if (focus) el.querySelector('#nt-title').focus();
+      };
       const draw = (focus = true) => {
+        el.className = m.side ? 'tv-scrim tv-scrim--side' : 'tv-scrim';
+        if (m.side) return drawSide(focus);
         const ownerNames = m.ownerIds.map((id) => r.D.people.find((p) => p.userId === id)?.fullName).filter(Boolean);
         const lst = listsOf().find((l) => l.id === m.listId) || listsOf().find((l) => l.isDefault);
         el.innerHTML = `<form class="tv-modal" role="dialog" aria-modal="true" aria-label="New task" novalidate>
-          <div class="ph">${projs.length > 1 ? `<select class="py-select" id="nt-project" name="projectId" aria-label="Project">${projs.map((p) => `<option value="${esc(p.id)}"${p.id === m.projectId ? ' selected' : ''}>${esc(p.name)} (${esc(p.key)})</option>`).join('')}</select>` : `<b>${esc(r.D.projects[m.projectId].key)}</b>`}<span class="mut">›</span><span>New task</span><span class="sp"></span><button type="button" class="ibtn" data-x aria-label="Close">${ic('x')}</button></div>
+          <div class="ph">${projs.length > 1 ? `<select class="py-select" id="nt-project" name="projectId" aria-label="Project">${projs.map((p) => `<option value="${esc(p.id)}"${p.id === m.projectId ? ' selected' : ''}>${esc(p.name)} (${esc(p.key)})</option>`).join('')}</select>` : `<b>${esc(r.D.projects[m.projectId].key)}</b>`}<span class="mut">›</span><span>New task</span><span class="sp"></span><button type="button" class="ibtn" data-side aria-label="Open as a side panel" title="Open as a side panel with every field of the layout">${ic('expand')}</button><button type="button" class="ibtn" data-x aria-label="Close">${ic('x')}</button></div>
           <div class="pbody"><input class="ttl-in" id="nt-title" name="title" maxlength="${Store.TITLE_MAX}" autocomplete="off" placeholder="Task title" aria-label="Title" value="${esc(m.title)}"><textarea class="desc" id="nt-desc" name="desc" placeholder="Add description…" aria-label="Description" rows="3">${esc(m.desc)}</textarea>
             <div class="props"><button type="button" class="pp" data-mp="status">${statusIcon(curStatus())}${esc(curStatus().name)}</button><button type="button" class="pp${m.priority === 'NONE' ? ' mut' : ''}" data-mp="priority">${prioIcon(m.priority)}${m.priority === 'NONE' ? 'Priority' : esc(PRIO[m.priority])}</button>
               <button type="button" class="pp${ownerNames.length ? '' : ' mut'}" data-mp="owner">${ownerNames.length ? avatar(ownerNames[0], 16) : avatar(null, 16)}${ownerNames.length ? esc(ownerNames.join(', ')) : 'Owners'}</button>
@@ -472,7 +501,10 @@ const TaskList = (() => {
       const onKey = (e) => { if (e.key === 'Escape' && !document.querySelector('.tv-pop')) { e.stopPropagation(); close(); } };
       document.addEventListener('keydown', onKey, true);
       el.addEventListener('click', (e) => {
-        if (e.target === el || e.target.closest('[data-x]')) return close();
+        if (e.target.closest('[data-x]')) return close();
+        if (e.target === el) return m.side ? undefined : close(); // the side panel is a form with data in it: a click outside does not throw it away
+        if (e.target.closest('[data-side]')) { sync(); m.side = true; draw(); if (!m.layout) loadLayout(); return; }
+        if (e.target.closest('[data-modal]')) { sync(); m.side = false; draw(); return; }
         const b = e.target.closest('[data-mp]'); if (!b) return;
         sync(); const k = b.dataset.mp, redraw = () => draw();
         if (k === 'status') pop(b, { items: curStatuses().map((x) => ({ id: x.name.toLowerCase(), on: curStatus() === x, html: `${statusIcon(x)}${esc(x.name)}`, text: x.name })), onPick: (v) => { m.statusKey = v; redraw(); } });
@@ -481,17 +513,20 @@ const TaskList = (() => {
         if (k === 'due') { const o2 = [['Today', isoDay(0)], ['Tomorrow', isoDay(1)], ['In a week', isoDay(7)], ['No due date', null]]; pop(b, { items: o2.map(([l], i) => ({ id: i, html: `${ic('cal')}${l}`, text: l })), onPick: (i) => { m.dueDate = o2[i][1]; redraw(); } }); }
         if (k === 'list') pop(b, { items: listsOf().map((l) => ({ id: l.id, on: l.id === m.listId, html: `${ic('stack')}${esc(l.name)}`, text: l.name })), onPick: (v) => { m.listId = v; redraw(); } });
       });
-      el.addEventListener('change', (e) => { if (e.target.id === 'nt-project') { sync(); m.projectId = e.target.value; m.statusKey = null; m.listId = null; draw(false); } });
+      el.addEventListener('change', (e) => { if (e.target.id === 'nt-project') { sync(); m.projectId = e.target.value; m.statusKey = null; m.listId = null; m.cf = {}; m.cfErr = {}; m.layout = null; draw(false); if (m.side) loadLayout(); } });
+      const keepCf = (e) => { const w = e.target.closest('[data-cf]'); const d = w && layoutFields().find((x) => x.apiName === w.dataset.cf); if (d) { m.cf[d.apiName] = CustomFields.read(d, w); delete m.cfErr[d.apiName]; } };
+      el.addEventListener('input', keepCf); el.addEventListener('change', keepCf);
       el.addEventListener('submit', async (e) => {
         e.preventDefault(); sync();
-        if (!m.title.trim()) { m.err = 'Give the task a title.'; return draw(); }
+        if (m.side && !m.layout) return; // the layout is still loading
+        m.cfErr = {}; if (!m.title.trim()) { m.err = 'Give the task a title.'; return draw(); }
         const btn = el.querySelector('#nt-create'); btn.disabled = true;
         try {
-          const { made, project } = await createFromDefaults({ projectId: m.projectId, statusKey: m.statusKey, priority: m.priority === 'NONE' ? null : m.priority, ownerIds: m.ownerIds, dueDate: m.dueDate, listId: m.listId }, m.title, m.desc.trim() ? { description: m.desc } : {});
+          const { made, project } = await createFromDefaults({ projectId: m.projectId, statusKey: m.statusKey, priority: m.priority === 'NONE' ? null : m.priority, ownerIds: m.ownerIds, dueDate: m.dueDate, listId: m.listId }, m.title, { ...(m.desc.trim() ? { description: m.desc } : {}), ...(m.side ? { customValues: Object.fromEntries(layoutFields().map((d) => [d.apiName, m.cf[d.apiName] ?? null])) } : {}) });
           setNotice(`${made.key} created in ${project.name}.`);
-          if (m.more) { m.title = ''; m.desc = ''; m.err = null; draw(); } else close();
+          if (m.more) { m.title = ''; m.desc = ''; m.err = null; m.cf = {}; for (const d of layoutFields()) if (d.defaultValue != null) m.cf[d.apiName] = d.defaultValue; draw(); } else close();
           await refresh();
-        } catch (err) { m.err = err.message; draw(); }
+        } catch (err) { m.err = err.message; m.cfErr = err.fields || {}; draw(false); }
       });
       draw();
     }
