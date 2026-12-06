@@ -8,7 +8,7 @@ const AutoCodeEditor = (() => {
   const { esc } = PY;
   const KEYWORDS = 'const|let|var|return|if|else|for|while|of|in|function|new|try|catch|throw|await|async|true|false|null|undefined|typeof|switch|case|break|continue|class|this';
   const DOLLAR = '\\$\\.getLatestNodeData|\\$\\.getNodeData|\\$\\.getVariable|\\$\\.input|\\$\\.now|\\$\\.workflow|\\$\\.execution|\\$';
-  const STR = '"(?:\\\\.|[^"\\\\\\n])*"|\'(?:\\\\.|[^\'\\\\\\n])*\'|`(?:\\\\.|[^`\\\\])*`';
+  const STR = '"(?:\\{\\{[\\s\\S]*?\\}\\}|\\\\.|[^"\\\\\\n])*"|\'(?:\\{\\{[\\s\\S]*?\\}\\}|\\\\.|[^\'\\\\\\n])*\'|`(?:\\{\\{[\\s\\S]*?\\}\\}|\\\\.|[^`\\\\])*`';
   // 1 {{ reference }}, 2 comment, 3 string, 4 keyword, 5 number, 6 the $ helpers
   const RX = new RegExp(`(\\{\\{[\\s\\S]*?\\}\\})|(\\/\\/[^\\n]*|\\/\\*[\\s\\S]*?\\*\\/)|(${STR})|\\b(${KEYWORDS})\\b|(\\b\\d+(?:\\.\\d+)?\\b)|(${DOLLAR})`, 'g');
   const ref = (t) => `<span class="ce-x">${esc(t)}</span>`;

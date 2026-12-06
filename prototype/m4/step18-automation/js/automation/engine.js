@@ -89,7 +89,7 @@ const AutomationEngine = (() => {
    */
   function resolveCode(code, $) {
     const text = (v) => (typeof v === 'string' ? v : v === undefined ? 'undefined' : JSON.stringify(v));
-    return String(code ?? '').replace(/(\/\/[^\n]*|\/\*[\s\S]*?\*\/)|("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`)|\{\{([\s\S]*?)\}\}/g, (m, comment, str, expr) => {
+    return String(code ?? '').replace(/(\/\/[^\n]*|\/\*[\s\S]*?\*\/)|("(?:\{\{[\s\S]*?\}\}|\\.|[^"\\\n])*"|'(?:\{\{[\s\S]*?\}\}|\\.|[^'\\\n])*'|`(?:\{\{[\s\S]*?\}\}|\\.|[^`\\])*`)|\{\{([\s\S]*?)\}\}/g, (m, comment, str, expr) => {
       if (comment) return m;
       if (str) {
         if (!str.includes('{{')) return m; const q = str[0];
