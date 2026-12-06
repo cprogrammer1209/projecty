@@ -251,7 +251,7 @@ const Projects = (() => {
         <section class="panel">
           <div class="filters lv-toolbar">${S.toolbarHtml()}
             <label class="py-input-wrap search">${icon('search')}<input id="p-search" name="q" placeholder="Search by name or key" aria-label="Search projects" value="${esc(s.q)}" /></label>
-            <span class="sp"></span><button class="tb" type="button" id="p-display" aria-haspopup="true">${TaskList.ic('disp')}Display</button></div>
+            <span class="sp"></span><button class="tb" type="button" id="p-display" aria-haspopup="dialog">${TaskList.ic('disp')}Display</button></div>
           ${S.chipsBar()}
           <div class="table-wrap"><table class="lv-table">
             <thead><tr>${S.headerCells((f, attrs, label) => `<th ${attrs}>${label}</th>`)}<th></th></tr></thead>
@@ -274,7 +274,7 @@ const Projects = (() => {
     el.addEventListener('click', (e) => {
       if (!S) return;
       if (S.click(e.target)) return;
-      if (e.target.closest('#p-display')) return S.openDisplay(e.target.closest('#p-display'));
+      if (e.target.closest('#p-display')) return S.openColumns();
       if (e.target.closest('#p-more')) { s.more = true; repaint(); return void query({ more: true }); }
       const row = e.target.closest('[data-open]'); if (row && !e.target.closest('a, button')) Router.navigate(`${base(ctx).slice(1)}/${row.dataset.open}`);
     });

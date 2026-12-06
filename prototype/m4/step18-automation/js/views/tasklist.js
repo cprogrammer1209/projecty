@@ -327,7 +327,8 @@ const TaskList = (() => {
         ${S.loaded ? S.toolbarHtml() : ''}
         <div class="tsearch"><span aria-hidden="true">${ic('search', 13)}</span><input type="search" id="f-q" placeholder="Search tasks" aria-label="Search tasks" value="${esc(st.q)}" autocomplete="off"></div>
         <span class="sp"></span>${opts.extra ? opts.extra() : ''}
-        <button class="tb" type="button" data-act="display" id="display-btn" aria-haspopup="true">${ic('disp')}Display</button>
+        ${S.loaded ? viewControlsHtml() : ''}
+        <button class="tb" type="button" data-act="display" id="display-btn" aria-haspopup="dialog">${ic('disp')}Display</button>
         ${canCreateAny() ? `<button class="tb pri" type="button" id="new-task" data-act="new">${ic('plus')}New task</button>` : ''}</div>`;
     const noticeHtml = () => (r.notice ? `<div class="py-alert py-alert--ok" role="status" id="notice">${icon('check')}<span>${esc(r.notice)}</span></div>` : '');
     function paint() {
@@ -404,30 +405,16 @@ const TaskList = (() => {
     const anchorFor = (kind, id) => host.querySelector(`[data-open="${CSS.escape(id)}"] [data-pick="${kind}"]`) || host.querySelector('#display-btn') || host;
 
     /* ----- filter menu and display popover ----- */
-    function displayMenu(anchor) {
-      const groups = GROUPS.filter(([id]) => (opts.groups || GROUPS.map((g) => g[0])).includes(id));
-      pop(anchor, { cls: 'disp', align: 'right', draw: (el) => {
-        const draw = () => {
-          el.innerHTML = `<div class="pop-t">View</div><div class="seg"><button type="button" data-dv="list" class="${mode() !== 'board' ? 'on' : ''}">${ic('list')}List</button><button type="button" data-dv="board" class="${mode() === 'board' ? 'on' : ''}">${ic('board')}Board</button></div>
-            <div class="pop-t">Grouping</div>${groups.map(([id, l]) => `<button type="button" class="di${groupKey() === id ? ' on' : ''}" data-dg="${id}">${l}${groupKey() === id ? '<span class="pop-tick">✓</span>' : ''}</button>`).join('')}
-            <div class="pop-t">Show</div>
-            <label class="di"><input type="checkbox" data-show="subtasks" ${showOf().subtasks ? 'checked' : ''}><span>Subtasks</span></label>
-            ${!opts.portal && r.D?.lists.some((l) => l.archived) ? `<label class="di"><input type="checkbox" data-show="archivedLists" ${showOf().archivedLists ? 'checked' : ''}><span>Archived lists</span></label>` : ''}
-            ${opts.mine ? `<label class="di"><input type="checkbox" data-show="closed" ${showOf().closed ? 'checked' : ''}><span>Closed tasks</span></label>` : ''}
-            ${S.displaySections()}`;
-        };
-        draw();
-        const onEvent = (e) => {
-          if (S.displayClick(e)) return draw(); // columns and sort
-          if (e.type !== 'click') return;
-          const v = e.target.closest('[data-dv]'), g = e.target.closest('[data-dg]'), cb = e.target.closest('[data-show]');
-          if (v) { S.change({ mode: v.dataset.dv }, 'mode'); draw(); }
-          if (g) { S.change({ groupBy: g.dataset.dg }, 'group'); draw(); }
-          if (cb) S.change({ show: { ...showOf(), [cb.dataset.show]: cb.checked } }, 'show');
-        };
-        el.addEventListener('click', onEvent); el.addEventListener('change', onEvent);
-      } });
+    /** Display opens the right-hand panel directly: the Show options and the columns. (List/Board and Group by are in the toolbar.) */
+    function displayPanel() {
+      S.openColumns({ showValue: { ...showOf() },
+        show: [{ key: 'subtasks', label: 'Subtasks' }, ...(!opts.portal && r.D?.lists.some((l) => l.archived) ? [{ key: 'archivedLists', label: 'Archived lists' }] : []), ...(opts.mine ? [{ key: 'closed', label: 'Closed tasks' }] : [])] });
     }
+    /** List or Board and Group by, next to Display. They apply at once; the toolbar shows the new state straight away while the server answers. */
+    const groupChoices = () => GROUPS.filter(([id]) => (opts.groups || GROUPS.map((g) => g[0])).includes(id));
+    const viewControlsHtml = () => `<div class="lv-viewseg" role="group" aria-label="View"><button type="button" data-vmode="list" class="${mode() !== 'board' ? 'on' : ''}" aria-pressed="${mode() !== 'board'}">${ic('list')}List</button><button type="button" data-vmode="board" class="${mode() === 'board' ? 'on' : ''}" aria-pressed="${mode() === 'board'}">${ic('board')}Board</button></div>
+      <label class="lv-groupby"><span>Group by</span><select data-vgroup aria-label="Group by">${groupChoices().map(([id, l]) => `<option value="${id}"${groupKey() === id ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
+    const syncViewControls = () => { host.querySelectorAll('[data-vmode]').forEach((b) => { const on = b.dataset.vmode === mode(); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); const g = $('[data-vgroup]'); if (g) g.value = groupKey(); };
 
     /* ----- quick add and the New task modal ----- */
     function defaultsFor(gid, key) {
@@ -589,6 +576,7 @@ const TaskList = (() => {
       if ((el = T('[data-check]'))) return toggleCheck(el.dataset.check);
       if ((el = T('[data-fold]'))) { st.fold[el.dataset.fold] = !st.fold[el.dataset.fold]; save(); return paintBody(); }
       if ((el = T('[data-qa]'))) { const gid = el.dataset.qa; r.qa = r.qa && r.qa.gid === gid ? null : { gid, text: '', err: null }; if (!r.qaProject) r.qaProject = r.D.projectList.find((p) => p.canCreate)?.id; return paintBody(); }
+      if ((el = T('[data-vmode]'))) { S.change({ mode: el.dataset.vmode }, 'mode'); return syncViewControls(); }
       if ((el = T('[data-more]'))) return loadMore();
       if ((el = T('[data-clearf]'))) { const k = el.dataset.clearf; if (k === 'q') { st.q = ''; const q = $('#f-q'); if (q) q.value = ''; } return reload(); }
       if ((el = T('[data-bulk]'))) { const k = el.dataset.bulk; if (k === 'clear') { r.checked.clear(); return paintBody(); } return pick(k, [...r.checked], el); }
@@ -596,7 +584,7 @@ const TaskList = (() => {
       if ((el = T('[data-act]'))) {
         const a = el.dataset.act;
         if (a === 'new') return openNew(null, null);
-        if (a === 'display') return displayMenu(el);
+        if (a === 'display') return displayPanel();
         return;
       }
       if (T('a, button, input, select, textarea, label, form')) return;
@@ -605,7 +593,7 @@ const TaskList = (() => {
     let searchTimer = null;
     host.addEventListener('input', (e) => { if (e.target.id === 'f-q') { st.q = e.target.value; clearTimeout(searchTimer); searchTimer = setTimeout(reload, 250); } if (e.target.name === 'title' && r.qa) r.qa.text = e.target.value; });
     function paintBodyKeepSearch() { if (!r.D) return; $('#tv-chips-host').innerHTML = chipsHtml(); $('#tv-body').innerHTML = bodyHtml(); $('#tv-bulk').innerHTML = bulkHtml(); afterBody(); }
-    host.addEventListener('change', (e) => { if (e.target.name === 'projectId' && r.qa) { r.qaProject = e.target.value; } });
+    host.addEventListener('change', (e) => { if (e.target.name === 'projectId' && r.qa) { r.qaProject = e.target.value; } if (e.target.matches?.('[data-vgroup]')) { S.change({ groupBy: e.target.value }, 'group'); syncViewControls(); } });
     host.addEventListener('submit', (e) => { const form = e.target.closest('[data-add]'); if (form) { e.preventDefault(); submitQuick(form); } });
     host.addEventListener('keydown', (e) => { if (e.key === 'Escape' && e.target.closest('[data-add]')) { e.stopPropagation(); r.qa = null; paintBody(); } });
     host.addEventListener('focusout', (e) => {

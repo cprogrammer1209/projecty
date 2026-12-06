@@ -7,7 +7,7 @@
  *   await S.load();                 // field catalogue, views, and the last working copy
  *   S.buildQuery(q) / S.columns()   // what to ask for, and the columns to draw
  *   S.toolbarHtml() / S.chipsBar()  // View switcher + Filter button, and the rule chips with the "modified" bar
- *   S.click(target) -> bool         // handles every [data-lv] control; S.displaySections() + S.displayClick(e) feed the Display menu
+ *   S.click(target) -> bool         // handles every [data-lv] control; S.openColumns(extra) is the Display panel (columns, plus view/grouping/show for tasks)
  * A view is { filters, columns, sort, grouping, list/board, show-options }. The working copy is kept per person and list in localStorage;
  * a saved view is personal until its owner shares it with the portal.
  */
@@ -125,19 +125,6 @@ const ListView = (() => {
     };
 
     /* ---------- the Display menu sections: Columns and Sort ---------- */
-    S.displaySections = () => `<div class="pop-t">Columns</div><button type="button" class="di lv-choose" data-lvcolpanel>${ico('list', 13)}<span>${S.columns().length} shown · Choose and reorder columns…</span></button>
-        <p class="lv-sorthint">To sort, click a column label.</p>`;
-    /** Returns true when the click belonged to the Columns button (the caller then redraws its menu). */
-    S.displayClick = (e) => {
-      if (e.type === 'click' && e.target.closest?.('[data-lvcolpanel]')) { TaskList.closePop(); openColumns(); return true; }
-      return false;
-    };
-    /** A Display menu with only Columns (the Projects list). */
-    S.openDisplay = (anchor) => TaskList.pop(anchor, { cls: 'disp', align: 'right', draw: (el) => {
-      const draw = () => { el.innerHTML = S.displaySections(); };
-      draw(); const on = (e) => { if (S.displayClick(e)) draw(); }; el.addEventListener('click', on); el.addEventListener('change', on);
-    } });
-
     /* ---------- the Filters panel (right) ---------- */
     function openFilters(focus = -1) {
       closePanels();
@@ -215,11 +202,16 @@ const ListView = (() => {
     /* ---------- the Columns panel (right): two panes. Left = the columns shown, in order (drag to reorder); right = every field (click or drag to add) ---------- */
     let colPanel = null;
     function closeColumns() { if (!colPanel) return; colPanel.remove(); colPanel = null; document.body.classList.remove('lv-open'); document.body.style.removeProperty('--lv-w'); }
-    function openColumns() {
+    /**
+     * The Display panel (right): the columns in two panes and, for the task lists, the Show options on top (List/Board and Group by are in the toolbar).
+     * `extra` = { show: [{ key, label }], showValue } or nothing (Projects: columns only). Nothing changes until Apply, which sends columns and options together.
+     */
+    function openColumns(extra = null) {
       closePanels();
       const pin = pinnedField()?.field;
       let draft = S.columns().map((f) => f.field), q = '', drag = null, dropAt = -1;
-      const panel = document.createElement('aside'); panel.className = 'lv-panel lv-colpanel'; panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'Columns');
+      let dShow = { ...(extra?.showValue || {}) };
+      const panel = document.createElement('aside'); panel.className = 'lv-panel lv-colpanel'; panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', extra ? 'Display' : 'Columns');
       document.body.appendChild(panel); document.body.classList.add('lv-open'); document.body.style.setProperty('--lv-w', 'min(640px, 100vw)'); colPanel = panel;
       const typeName = { TEXT: 'Text', NUMBER: 'Number', DATE: 'Date', SELECT: 'Choice', MULTI: 'Multi-choice', USER: 'Person', BOOL: 'Yes/No' };
       const selRow = (id, i) => { const f = fieldOf(id); return `<li class="lv-srow${id === pin ? ' pinned' : ''}" draggable="true" data-i="${i}" data-f="${esc(id)}"><button type="button" class="lv-grip" aria-label="Drag to move ${esc(f.label)}; arrow keys also move it" data-grip>⋮⋮</button><span class="lv-sl">${esc(f.label)}</span>${f.source === 'custom' ? '<em class="lv-cf">Custom</em>' : ''}${id === pin ? '<em class="lv-cf">Always shown</em>' : `<button type="button" class="ibtn" data-rm="${esc(id)}" aria-label="Remove ${esc(f.label)}">${ico('x', 11)}</button>`}</li>`; };
@@ -230,9 +222,10 @@ const ListView = (() => {
         const list = grp('Default fields', S.fields.filter((f) => f.source === 'default' && match(f))) + grp('Custom fields', S.fields.filter((f) => f.source === 'custom' && match(f)));
         return list || '<li class="lv-none">No field matches.</li>';
       };
+      const settingsHtml = () => (!extra?.show.length ? '' : `<div class="lv-dsp"><div class="lv-dg"><span class="lv-dl">Show</span><span class="lv-shows">${extra.show.map((x) => `<label><input type="checkbox" data-dshow="${esc(x.key)}"${dShow[x.key] ? ' checked' : ''}><span>${esc(x.label)}</span></label>`).join('')}</span></div></div>`);
       const draw = () => {
-        panel.innerHTML = `<header class="lv-ph"><h2>Columns</h2><span class="sp"></span><button type="button" class="ibtn" data-c="close" aria-label="Close columns">${ico('x')}</button></header>
-          <div class="lv-two"><section class="lv-pane" aria-label="Columns shown"><h3>Shown <span class="lv-n">${draft.length}</span></h3><p class="lv-hint">Drag to reorder, or focus the grip and use the arrow keys.</p><ul class="lv-sel" data-sel>${draft.map(selRow).join('')}</ul></section>
+        panel.innerHTML = `<header class="lv-ph"><h2>${extra ? 'Display' : 'Columns'}</h2><span class="sp"></span><button type="button" class="ibtn" data-c="close" aria-label="Close">${ico('x')}</button></header>
+          ${settingsHtml()}<div class="lv-two"><section class="lv-pane" aria-label="Columns shown"><h3>Shown <span class="lv-n">${draft.length}</span></h3><p class="lv-hint">Drag to reorder, or focus the grip and use the arrow keys.</p><ul class="lv-sel" data-sel>${draft.map(selRow).join('')}</ul></section>
             <section class="lv-pane" aria-label="All fields"><h3>All fields</h3><input class="py-input lv-q" type="search" placeholder="Search fields" aria-label="Search fields" value="${esc(q)}"><ul class="lv-all" data-all>${allHtml()}</ul></section></div>
           <footer class="lv-pf"><button type="button" class="tb" data-c="reset">Reset to default</button><span class="sp"></span><button type="button" class="tb" data-c="close">Cancel</button><button type="button" class="tb pri" data-c="apply">Apply</button></footer>`;
       };
@@ -241,11 +234,12 @@ const ListView = (() => {
       panel.addEventListener('click', (e) => {
         const c = e.target.closest('[data-c]')?.dataset.c, rm = e.target.closest('[data-rm]'), add = e.target.closest('[data-add]');
         if (c === 'close') return closeColumns();
-        if (c === 'apply') { S.change({ columns: draft }, 'columns'); return closeColumns(); }
+        if (c === 'apply') { S.change({ columns: draft, ...(extra ? { show: dShow } : {}) }, 'columns'); return closeColumns(); }
         if (c === 'reset') { draft = clone(S.defaults.columns).filter((id) => fieldOf(id)); if (pin && !draft.includes(pin)) draft.unshift(pin); return draw(); }
         if (rm) { draft = draft.filter((x) => x !== rm.dataset.rm); return draw(); }
         if (add && !add.disabled) { draft.push(add.dataset.add); draw(); panel.querySelector('[data-sel]').lastElementChild?.scrollIntoView({ block: 'nearest' }); }
       });
+      panel.addEventListener('change', (e) => { const sh = e.target.closest('[data-dshow]'); if (sh) dShow[sh.dataset.dshow] = sh.checked; });
       panel.addEventListener('input', (e) => { if (e.target.classList.contains('lv-q')) { q = e.target.value; panel.querySelector('[data-all]').innerHTML = allHtml(); } });
       // drag and drop: a shown column moves; a field from the right list is added where it is dropped
       const marks = () => panel.querySelectorAll('.lv-srow').forEach((r) => r.classList.remove('before', 'after'));
