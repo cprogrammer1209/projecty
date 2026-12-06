@@ -154,6 +154,9 @@ Published by `automation-service` (NestJS, MongoDB) through its own outbox (a Mo
 | `WorkflowPublished` | `projecty.workflow` | `WORKFLOW` | A version is published | `portalId`, `workflowId`, `versionNo`, `triggerType` |
 | `WorkflowUnpublished` | `projecty.workflow` | `WORKFLOW` | A workflow stops being live | `portalId`, `workflowId` |
 | `WorkflowDeleted` | `projecty.workflow` | `WORKFLOW` | A workflow and its runs are deleted | `portalId`, `workflowId`, `name` |
+| `VariableCreated` | `projecty.variable` | `VARIABLE` | A portal variable is created | `portalId`, `variableId`, `name`, `secret` |
+| `VariableUpdated` | `projecty.variable` | `VARIABLE` | A variable's value, secret flag or description changes | `portalId`, `variableId`, `name`, `secret`, `changes` (`value`, `secret`, `description`) |
+| `VariableDeleted` | `projecty.variable` | `VARIABLE` | A variable is deleted | `portalId`, `variableId`, `name` |
 | `ExecutionStarted` | `projecty.execution` | `EXECUTION` | A run is queued (test or live) | `portalId`, `executionId`, `workflowId`, `mode` |
 | `ExecutionFinished` | `projecty.execution` | `EXECUTION` | A run ends | `portalId`, `executionId`, `workflowId`, `mode`, `status` (`success`, `error`, `canceled`) |
 

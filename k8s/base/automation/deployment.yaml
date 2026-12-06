@@ -50,6 +50,8 @@ spec:
           envFrom:
             - configMapRef:
                 name: automation-config
+            - secretRef:
+                name: automation-secrets
           lifecycle:
             preStop:
               exec:
@@ -125,6 +127,8 @@ spec:
           envFrom:
             - configMapRef:
                 name: automation-config
+            - secretRef:
+                name: automation-secrets
           startupProbe:
             httpGet: { path: /health/live, port: http }
             periodSeconds: 3
