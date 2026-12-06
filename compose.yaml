@@ -204,6 +204,8 @@ services:
       # The API gateway as the BROWSER reaches it (by default the cluster's Traefik, see k8s/README.md; the old kind setup in k8s-kind/ used port 8080, k3s uses port 80). The browser
       # calls it directly, so the gateway must allow this app's origin in PROJECTY_CORS_ALLOWED_ORIGINS.
       API_GATEWAY_URL: ${API_GATEWAY_URL:-http://localhost:8080}
+      # Where the browser finds the API docs site (the api-docs service below); empty hides the link in Settings > Developer.
+      API_DOCS_URL: ${API_DOCS_URL:-http://localhost:4500}
     depends_on:
       - platform-service
       - work-service
@@ -221,6 +223,18 @@ services:
       API_GATEWAY_URL: ${API_GATEWAY_URL:-http://localhost:8080}
     depends_on:
       - platform-service
+    labels:
+      org.springframework.boot.ignore: "true"
+
+  # The public API docs: a static site (plain HTML, CSS, JS) that reads api-docs/specs.json. It has no dependencies, so it starts alone.
+  api-docs:
+    profiles: ["apps"]
+    build: ./api-docs
+    ports:
+      - "4500:80"
+    environment:
+      # The address shown in the curl samples (empty: the address the docs are served from).
+      API_GATEWAY_URL: ${API_GATEWAY_URL:-http://localhost:8080}
     labels:
       org.springframework.boot.ignore: "true"
 

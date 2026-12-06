@@ -38,6 +38,7 @@ cd admin-console && npm start                     # Admin console :4300
 | What | URL | Login |
 |---|---|---|
 | App | http://localhost:4200 | — |
+| API docs | http://localhost:4500 | public (no login); static site in `api-docs/` |
 | Admin console | http://localhost:4300 | `admin@projecty.local` / `projecty-admin-dev` (created at first start) |
 | Platform health | http://localhost:8081/actuator/health | — |
 | API docs (Swagger UI) | http://localhost:8081/swagger-ui.html | Authorize with a token from `/api/auth/login` |
