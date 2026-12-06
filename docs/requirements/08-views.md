@@ -54,7 +54,7 @@ All users.
   - Given a view shared with Team QA, when a QA member who can't see the private project X opens it, then tasks from X don't appear.
 
 ## 8. Permissions
-Creating personal views: everyone. Sharing views to a project: project members. Sharing portal-wide: Admin.
+Creating personal views: everyone who can see the module (`PROJECTS_VIEW` / `TASKS_VIEW`; no separate views permission). Sharing: **the owner of a view can share it with the whole portal** (decided 2026-12-07, as in the prototype); sharing to a single project or to named users or teams is later. Only the owner (or a holder of `PORTAL_SETTINGS_MANAGE`) changes, shares or deletes a view; everyone else can use a shared view but not change it.
 
 ## 9. Business events
 `ViewCreated`, `ViewUpdated`, `ViewShared`, `ViewDeleted`. Edits made inside views emit the underlying item events.
@@ -65,6 +65,9 @@ A view was shared with you (V1).
 ## 11. Dependencies
 Tasks (06), Customization (07). Extended by Issues (11) and custom modules.
 
+## 11a. How lists are queried (decided 2026-12-07)
+Lists of projects and tasks are filtered, searched, sorted and paged by the server, never in the browser (VEW-BR-06). The query is one body: `{ q, match: ALL|ANY, rules: [{ field, op, value }], sort: { field, dir }, groupBy, show, fields, page: { size ≤ 200 (default 50), cursor } }`, answered by `{ items, total, nextCursor, groups }` (`POST /api/work/projects/query`, `POST /api/work/tasks/query`); `GET /api/work/{projects,tasks}/fields` return the field catalogue (the module's own fields and every active custom field, with type, options, sortable). Rules use an operator valid for the field's type (text: contains, not contains, is, is not, starts with, is empty, is not empty; number: =, ≠, >, ≥, <, ≤, between, empty; date: is, before, after, between, empty, with `@today`, `@today+7`, `@today-3` evaluated in the viewer's time zone (VEW-BR-04); select: is any of, is none of, empty; multi: has any, has all, has none, empty; user: like select, with `@me`; checkbox: is checked / is not checked). The query may carry an IANA `timeZone` (default UTC) used for date tokens and the `createdAt` day. A custom field is filterable, sortable and a column only while it is active and placed in the record's layout (CUS-BR-12, CUS-BR-14). The project field list does not include `progress` yet (Work does not compute it; the project response still carries `progress` 0). A view's owner or an `ADMIN` profile may edit, share or delete it; unknown or deleted fields are dropped when a view is read and it is flagged `modified` (VEW-BR-08). Saved views (`/api/work/views`) store `{ match, rules, sort, columns, groupBy, mode, show }`; the last-used view and the unsaved working copy stay in the browser. System views: Projects: All, Active, Owned by me; Tasks: All, Open, Assigned to me, Due this week.
+
 ## 12. Open questions
 - Real-time updates on boards (WebSocket) in MVP or V1? Proposal: V1, which aligns with Notification service extraction.
 
@@ -72,3 +75,4 @@ Tasks (06), Customization (07). Extended by Issues (11) and custom modules.
 | Date | Change |
 |---|---|
 | 2026-10-25 | Initial draft |
+| 2026-12-07 | Server-side list queries and saved views decided (section 11a); sharing: any owner to the whole portal; no new permission |

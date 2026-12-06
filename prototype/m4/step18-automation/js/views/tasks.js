@@ -52,7 +52,7 @@ const Tasks = (() => {
   /** The list itself (toolbar, chips, groups, board, peek, shortcuts) is TaskList (js/views/tasklist.js); this screen is the project chrome, the Lists menu and the Trash. */
   function tab(el, ctx) {
     const projectId = ctx.params.id, portalId = ctx.portal.id;
-    const s = { meta: null, people: [], trashView: false, trash: null, notice: takeFlash(), error: null, missing: false, state: {}, pre: null };
+    const s = { meta: null, people: [], trashView: false, trash: null, notice: takeFlash(), error: null, missing: false, state: {} };
     let engine = null;
     const trashHtml = () => `<section class="panel trash-panel"><div class="panel-head"><div><h2>Trash</h2><p>Deleted tasks, with their subtasks. Restore brings everything back.</p></div><button class="py-btn py-btn--secondary" type="button" id="toggle-trash">Back to tasks</button></div>
       <div class="table-wrap"><table><thead><tr><th>Task</th><th>Deleted</th><th></th></tr></thead><tbody>${s.trash ? (s.trash.length ? s.trash.map((t) => `<tr><td><a href="${taskUrl(ctx, projectId, t.id)}"><span class="mono">${esc(t.key)}</span> ${esc(t.title)}</a>${t.subtaskCount ? `<small class="cf-sub">${plural(t.subtaskCount, 'subtask')}</small>` : ''}</td><td>${esc(when(t.deletedAt, ctx))}</td>
@@ -70,16 +70,16 @@ const Tasks = (() => {
       </div>`;
     };
     let api;
-    const load = async () => {
-      const pre = s.pre; s.pre = null;
-      const [data, lists, people] = pre ? [pre.data, pre.lists, s.people] : await Promise.all([Store.tasks(portalId, projectId, {}), Store.taskLists(portalId, projectId), s.people.length ? s.people : Store.projectPeople(portalId)]);
+    /** The list sends its query (search, rules, sort, one page); the server answers with that page. */
+    const load = async (query) => {
+      const [data, lists, people] = await Promise.all([Store.queryTasks(portalId, { projectId }, query), Store.taskLists(portalId, projectId), s.people.length ? s.people : Store.projectPeople(portalId)]);
       s.people = people; s.count = lists.reduce((n, l) => n + l.taskCount, 0);
       s.meta = { project: data.project, layoutName: data.layoutName, canManageLists: data.canManageLists, canRestore: data.canRestore };
-      return { tasks: data.tasks, projects: [{ id: projectId, key: data.project.key, name: data.project.name, canCreate: data.canCreate, canEdit: data.canEdit, statuses: data.statuses }], lists, people };
+      return { tasks: data.tasks, total: data.total, nextCursor: data.nextCursor, groups: data.groups, projects: [{ id: projectId, key: data.project.key, name: data.project.name, canCreate: data.canCreate, canEdit: data.canEdit, statuses: data.statuses }], lists, people };
     };
     const mountEngine = () => {
       engine?.destroy();
-      engine = TaskList.mount(el.querySelector('#tv-host'), { ctx, key: `project:${projectId}`, state: s.state, defaultGroup: 'status', groups: ['status', 'list', 'owner', 'priority', 'due', 'none'], lockedProject: projectId, load, notice: takeNotice(),
+      engine = TaskList.mount(el.querySelector('#tv-host'), { ctx, key: `project:${projectId}`, scope: { projectId }, state: s.state, defaultGroup: 'status', groups: ['status', 'list', 'owner', 'priority', 'due', 'none'], lockedProject: projectId, load, notice: takeNotice(),
         emptyHint: 'No tasks yet. Add the first one with the New task button.', from: '',
         onData: (D) => { const h = el.querySelector('#ptabs-host'); s.count = D.lists.reduce((n, l) => n + l.taskCount, 0); if (h) h.innerHTML = Projects.tabs(ctx, projectId, 'tasks', s.count); },
         extra: () => `${s.meta?.canManageLists ? `<button class="tb" type="button" id="lists-menu" aria-haspopup="true">${TaskList.ic('stack')}Lists</button>` : ''}<button class="tb" type="button" id="toggle-trash" aria-pressed="false">${icon('log-out')}Trash</button>`,
@@ -140,8 +140,8 @@ const Tasks = (() => {
     /* first load: the project chrome needs the project name, so fetch once and hand the result to the engine */
     (async () => {
       try {
-        const [data, lists, people] = await Promise.all([Store.tasks(portalId, projectId, {}), Store.taskLists(portalId, projectId), Store.projectPeople(portalId)]);
-        s.people = people; s.pre = { data, lists }; s.count = lists.reduce((n, l) => n + l.taskCount, 0);
+        const [data, lists, people] = await Promise.all([Store.queryTasks(portalId, { projectId }, { page: { size: 1 } }), Store.taskLists(portalId, projectId), Store.projectPeople(portalId)]);
+        s.people = people; s.count = lists.reduce((n, l) => n + l.taskCount, 0);
         s.meta = { project: data.project, layoutName: data.layoutName, canManageLists: data.canManageLists, canRestore: data.canRestore };
       } catch (err) { if (err.code === 'PROJECT_NOT_FOUND') s.missing = true; else s.error = err.message; }
       api.paint();

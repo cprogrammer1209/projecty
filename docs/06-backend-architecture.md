@@ -91,14 +91,16 @@ session ──SupportSessionExpiredEvent──▶ impersonation
 | `project` | `Project`, `ProjectMember`, `ProjectActivity`; every `/api/work/projects*` and `/api/work/project-statuses` endpoint; the `custom_values`, `layout_id` and `task_layout_id` columns of `project`; `PUT /api/work/projects/{id}/layout` and `/task-layout`; `PATCH /api/work/projects/{id}` is a partial update (only the properties sent change, `null` clears a date, the description or an answer) | `ProjectLookUpService.findVisibleProject` (the project if the user may see it, as `ProjectSummaryDTO(id, key, name, taskLayoutId)`). Implements `CustomValueHolder` so `customfield` can count and clear its answers and count the projects on a layout |
 | `customfield` | `CustomField`, `CustomFieldOption`, `CustomFieldUniqueValue`, `Layout`, `LayoutSection`, `LayoutField`, `LayoutStatus` (statuses of TASK layouts); every `/api/work/custom-fields*` and `/api/work/layouts*` endpoint (including `/layouts/{id}/statuses*`); the validator that checks every custom answer (see its README) | `CustomFieldLookUpService` (`findFields`, `validate` (per layout), `changedKeys`), `LayoutLookUpService` (`findActiveLayouts`, `getLayout`, `getDefaultLayoutId`, `findStatuses`, `getStatus`), `CustomFieldWriteService.reserveUniqueValues`, `CustomValueHolder` and `StatusUsageHolder` (implemented by modules that store answers or statuses), `CustomFieldResponseDTO` |
 | `task` | `TaskList`, `Task`, `TaskComment`, `TaskActivity`; every `/api/work/projects/{id}/task-lists`, `/projects/{id}/tasks`, `/task-lists/*`, `/tasks/*` and `/task-comments/*` endpoint; the `task_sequence` numbering (`KEY-T<n>`, never reused) | — (nothing needs it yet). Implements `CustomValueHolder` and `StatusUsageHolder`; reads projects only through `ProjectLookUpService`. Contract: `docs/task-api-contract.md` |
+| `view` | `SavedView` (saved filters, columns, sort, grouping per person, optionally shared with the portal); every `/api/work/views*` endpoint; the system views (`ViewConstants`) | — |
 | `outbox` | `OutboxEvent`; the relay that publishes Work's events (copy of Platform's) | `OutboxWriteService.publish` |
-| `shared` | `PermissionConstants` (names Platform grants), `OutboxEventConstants` | — |
+| `shared` | `PermissionConstants` (names Platform grants), `OutboxEventConstants`, `query/` (the list query engine used by `project` and `task`: operators per field type, validation, SQL builder, cursor; no entities or repositories) | — |
 | `external/broker` | Kafka publisher and topic creation (copy of Platform's) | `BrokerPublisher` |
 | `external/redis` | Key-value port and `CacheService` (copy of Platform's; adds `projecty.redis.definitions-ttl`) | `KeyValueStore` |
 
 ```
 project ──▶ access.api, outbox.api, customfield.api   (field and layout ports)
 task ──▶ access.api, outbox.api, customfield.api, project.api   (project never calls task)
+view ──▶ access.api, outbox.api, customfield.api, project.api   (nothing depends on view; list endpoints stay in project and task, which use shared/query)
 customfield ──▶ access.api, outbox.api            (never imports project or task: it calls the CustomValueHolder and StatusUsageHolder they implement)
 outbox  ──▶ external/broker
 Platform ──projecty.member events──▶ access

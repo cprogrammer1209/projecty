@@ -139,6 +139,17 @@ Aggregate `TASKLIST`, message key = list id. Payload: `portalId`, `taskListId`, 
 | `TaskListUpdated` | A list is renamed, changes visibility, is unarchived or the lists are reordered |
 | `TaskListArchived` | A list is archived |
 
+#### View events (Work, topic `projecty.view`)
+
+Aggregate `VIEW`, message key = view id. Payload: `portalId`, `viewId`, `entityType` (`PROJECT` or `TASK`), `change`. Saved views hold no free text in events (the name is not sent). Reads and the list queries themselves raise no events.
+
+| Event | Raised when |
+|---|---|
+| `ViewCreated` | A saved view is created |
+| `ViewUpdated` | A view is renamed or its filters, columns, sort or grouping change |
+| `ViewShared` | A view is shared with the portal or becomes private again (`change` is `shared` or `private`) |
+| `ViewDeleted` | A view is deleted |
+
 Platform added `TASKS_VIEW`, `TASKS_CREATE`, `TASKS_EDIT`, `TASKS_DELETE` in Flyway `V10` (with another backfill of member events).
 
 Work is also a **consumer**: group `work-service` reads `projecty.member` from the start (`auto-offset-reset: earliest`), drops repeated `eventId`s using its `processed_event` table, and applies `UserActivated`, `UserProfileChanged` and `UserDeactivated` to its `member_access` table.

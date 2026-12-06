@@ -1,9 +1,11 @@
 /*
  * M1 · Step 6 · The task list engine, Linear style (shared by project → Tasks and the portal My Tasks / All Tasks).
  *   TaskList.mount(host, opts) draws: toolbar (Filter, search, Display, New task), removable filter chips, a List or a Board of groups,
- *   a bulk bar, a hint bar. It owns: grouping (status, task list, owner, priority, due, none), client-side filters, inline pickers on rows,
+ *   a bulk bar, a hint bar. It owns: grouping (status, task list, owner, priority, due, none), inline pickers on rows,
  *   quick add per group, the New task modal, the peek side panel (which mounts Tasks.detail in peek mode), keyboard shortcuts and drag on the board.
  *   TaskList.palette(...) is the Ctrl+K command menu (also used on the task page).
+ * Filtering, search, sorting and paging happen on the server: the list sends a query (see js/query.js) built by the ListView session
+ * (js/views/listview.js: filter rules, columns, sort, saved views) to opts.load(query), and asks for the next page with "Load more".
  * The host (js/views/tasks.js, alltasks.js) only supplies data (opts.load) and a few buttons (opts.extra). Every mutation goes through Store,
  * and every status change through Store.setTaskStatus (the single status path, TSK-BR-05/07).
  */
@@ -148,8 +150,8 @@ const TaskList = (() => {
 
   /* ======================= the engine ======================= */
   /**
-   * opts: { ctx, key (storage + defaults), portal: bool, defaultGroup, groups: [ids], state (kept by the host between mounts),
-   *         load() -> { tasks, projects:[{id,key,name,canCreate,canEdit,statuses}], lists, people, today },
+   * opts: { ctx, key (storage + defaults), scope ({ projectId } | { mine: true } | {}), portal: bool, defaultGroup, groups: [ids], state (kept by the host between mounts),
+   *         load(query) -> { tasks (one page), total, nextCursor, groups, projects:[{id,key,name,canCreate,canEdit,statuses}], lists, people, today },
    *         extra() -> html for the toolbar, wire(el, engine), from ('tasks'|'tasks-all'|''), mine (bool: new tasks are owned by me),
    *         lockedProject (project tab: the project id), emptyHint, onData(D) }
    */
@@ -159,47 +161,52 @@ const TaskList = (() => {
     const st = opts.state || (opts.state = {});
     if (!st.init) {
       let saved = {}; try { saved = JSON.parse(localStorage.getItem(STORE_KEY)) || {}; } catch (e) { /* not remembered */ }
-      Object.assign(st, { init: true, view: 'list', group: opts.defaultGroup || 'status', showSub: !!opts.portal, fold: {}, f: { q: '', status: [], owner: [], priority: [], project: [], tag: [] }, showArchived: false, showClosed: false }, saved);
+      Object.assign(st, { init: true, q: '', fold: saved.fold || {} });
     }
-    const f = st.f;
-    const save = () => { try { localStorage.setItem(STORE_KEY, JSON.stringify({ view: st.view, group: st.group, showSub: st.showSub, fold: st.fold })); } catch (e) { /* not remembered */ } };
+    const save = () => { try { localStorage.setItem(STORE_KEY, JSON.stringify({ fold: st.fold })); } catch (e) { /* not remembered */ } };
+    /** Filters, columns, sort, grouping and list/board live in the view session (and its saved views); only folds and the search box are kept here. */
+    const defaultColumns = () => ['key', 'status', 'title', ...(opts.portal ? ['project'] : []), 'owners', 'dueDate'];
+    const S = ListView.session({ ctx, entity: 'TASK', listKey: `tasks:${opts.key}`, scope: opts.scope || {}, defaults: { columns: defaultColumns(), groupBy: opts.defaultGroup || 'status', mode: 'list', show: { subtasks: !!opts.portal } }, onChange: (reason) => onViewChange(reason) });
+    const mode = () => S.cfg?.mode || 'list';
+    const showOf = () => S.cfg?.show || {};
     const r = { D: null, error: null, notice: opts.notice || null, focus: null, checked: new Set(), qa: null, qaProject: null, order: [], peek: null, peekHost: null, dead: false, drag: null };
     const $ = (sel, root = host) => root.querySelector(sel);
 
     /* ----- data ----- */
-    const normalize = (raw) => {
+    const normalize = (raw, prev) => {
       const projects = Object.fromEntries(raw.projects.map((p) => [p.id, p]));
       const listName = Object.fromEntries((raw.lists || []).map((l) => [l.id, l.name]));
       const tasks = raw.tasks.map((t) => ({ ...t, projectId: t.projectId || opts.lockedProject, projectName: t.projectName || raw.projects[0]?.name || '', listName: t.listName ?? listName[t.listId] ?? '' }));
-      return { tasks, projects, projectList: raw.projects, lists: raw.lists || [], people: raw.people || [], today: raw.today || isoDay(0) };
+      return { tasks: prev ? [...prev, ...tasks] : tasks, total: raw.total ?? tasks.length, next: raw.nextCursor || null, groupCount: Object.fromEntries((raw.groups || []).map((g) => [g.id, g.count])), projects, projectList: raw.projects, lists: raw.lists || [], people: raw.people || [], today: raw.today || isoDay(0) };
     };
-    const refresh = async () => {
-      try { r.D = normalize(await opts.load()); r.error = null; opts.onData?.(r.D); } catch (err) { r.error = err.message; }
+    /** The query for the server: the view's rules/sort/columns, the search box, the grouping in use, and one page. */
+    const effectiveGroup = () => (mode() === 'board' ? boardKey() : groupKey());
+    const buildQuery = (page) => S.buildQuery(st.q.trim(), { groupBy: effectiveGroup(), page });
+    let seq = 0;
+    /** Ask the server. { more } appends the next page; otherwise it starts again and keeps as many rows as were loaded (a change, a refresh) or one page (a new filter). */
+    const refresh = async ({ more = false, reset = false } = {}) => {
+      const mine = ++seq;
+      try {
+        if (!S.loaded) await S.load();
+        const size = Math.max(ListQuery.PAGE_SIZE, reset || !r.D ? 0 : r.D.tasks.length);
+        const raw = await opts.load(buildQuery({ size: more ? ListQuery.PAGE_SIZE : size, ...(more ? { cursor: r.D.next } : {}) }));
+        if (mine !== seq) return;
+        r.D = normalize(raw, more ? r.D.tasks : null); r.error = null; opts.onData?.(r.D);
+      } catch (err) { if (mine !== seq) return; r.error = err.message; }
+      r.more = false;
       [...r.checked].forEach((id) => { if (!r.D?.tasks.some((t) => t.id === id)) r.checked.delete(id); });
       paint();
     };
+    const reload = () => refresh({ reset: true });
+    function onViewChange(reason) { if (reason === 'views') return paint(); reload(); }
+    const loadMore = () => { if (!r.D?.next || r.more) return; r.more = true; paintBody(); refresh({ more: true }); };
     const byId = (id) => r.D?.tasks.find((t) => t.id === id);
     const canCreateAny = () => !!r.D && r.D.projectList.some((p) => p.canCreate);
     const canEdit = (t) => !!r.D?.projects[t.projectId]?.canEdit;
 
     /* ----- filtering and grouping ----- */
-    const filtered = () => !!(f.q.trim() || f.status.length || f.owner.length || f.priority.length || f.project.length || f.tag.length);
-    const archivedListIds = () => new Set(r.D.lists.filter((l) => l.archived).map((l) => l.id));
-    const visibleTasks = () => {
-      const q = f.q.trim().toLowerCase(), arch = archivedListIds(), fl = filtered();
-      return r.D.tasks.filter((t) => {
-        if (!st.showArchived && arch.has(t.listId)) return false;
-        if (opts.mine && !st.showClosed && t.closed) return false;
-        if (!(st.showSub || fl) && t.parentId) return false;
-        if (f.status.length && !f.status.includes(t.status.name.toLowerCase())) return false;
-        if (f.priority.length && !f.priority.includes(t.priority)) return false;
-        if (f.owner.length && !(t.ownerIds.length ? t.ownerIds.some((o) => f.owner.includes(o)) : f.owner.includes('none'))) return false;
-        if (f.project.length && !f.project.includes(t.projectId)) return false;
-        if (f.tag.length && !t.tags.some((x) => f.tag.includes(x))) return false;
-        if (q && !(t.title.toLowerCase().includes(q) || t.key.toLowerCase().includes(q) || t.tags.some((x) => x.toLowerCase().includes(q)))) return false;
-        return true;
-      });
-    };
+    const filtered = () => !!(st.q.trim() || S.activeRules().length);
+    const visibleTasks = () => r.D.tasks; // the server already applied the search, the rules and the "show" options
     const statusGroups = () => {
       const map = new Map();
       r.D.projectList.forEach((p) => p.statuses.forEach((x) => { const k = x.name.toLowerCase(); if (!map.has(k)) map.set(k, { id: k, label: x.name, st: x }); }));
@@ -214,15 +221,15 @@ const TaskList = (() => {
       if (t.dueDate === today) return 'today';
       return t.dueDate <= addDays(today, 7) ? 'week' : 'later';
     };
-    const groupKey = () => st.group;
-    const boardKey = () => (['none', 'due'].includes(st.group) ? 'status' : st.group);
+    const groupKey = () => S.cfg?.groupBy || opts.defaultGroup || 'status';
+    const boardKey = () => (['none', 'due'].includes(groupKey()) ? 'status' : groupKey());
     function buildGroups(tasks, key) {
       const mk = (id, label, extra) => ({ id, label, items: [], ...extra });
       let gs;
       if (key === 'status') gs = statusGroups().map((g) => mk(g.id, g.label, { st: g.st }));
       else if (key === 'priority') gs = PRIO_ORDER.map((p) => mk(p, p === 'NONE' ? 'No priority' : PRIO[p], { prio: p }));
       else if (key === 'owner') gs = [...r.D.people.map((p) => mk(p.userId, p.fullName, { person: p.fullName })), mk('none', 'Unassigned', { person: null })];
-      else if (key === 'list') gs = opts.portal ? [] : r.D.lists.filter((l) => st.showArchived || !l.archived).map((l) => mk(l.id, l.name, { list: l }));
+      else if (key === 'list') gs = opts.portal ? [] : r.D.lists.filter((l) => showOf().archivedLists || !l.archived).map((l) => mk(l.id, l.name, { list: l }));
       else if (key === 'due') gs = [['overdue', 'Overdue'], ['today', 'Today'], ['week', 'This week'], ['later', 'Later'], ['none', 'No due date'], ['earlier', 'Earlier (closed)']].map(([id, label]) => mk(id, label));
       else gs = [mk('all', 'All tasks')];
       const idOf = (t) => (key === 'status' ? t.status.name.toLowerCase() : key === 'priority' ? t.priority : key === 'owner' ? (t.ownerIds[0] || 'none') : key === 'list' ? (opts.portal ? `${t.projectId}:${t.listId}` : t.listId) : key === 'due' ? dueBucket(t) : 'all');
@@ -232,33 +239,48 @@ const TaskList = (() => {
         g.items.push(t);
       });
       if (key === 'list' && opts.portal) gs.sort((a, b) => a.label.localeCompare(b.label));
-      return (key === 'status' || key === 'list') && !filtered() && !opts.portal ? gs : gs.filter((g) => g.items.length);
+      return (key === 'status' || key === 'list') && !filtered() && !opts.portal ? gs : gs.filter((g) => g.items.length || r.D.groupCount[g.id] > 0);
     }
     const groupIcon = (g, key) => (key === 'status' ? statusIcon(g.st) : key === 'priority' ? prioIcon(g.prio) : key === 'owner' ? avatar(g.person, 16) : key === 'list' ? `<span class="tdot">${ic('stack', 11)}</span>` : '');
 
     /* ----- rendering ----- */
-    const chipDefs = () => [['status', 'Status', (v) => statusGroups().find((g) => g.id === v)?.label || v], ['priority', 'Priority', (v) => (v === 'NONE' ? 'No priority' : PRIO[v])],
-      ['owner', 'Owner', (v) => (v === 'none' ? 'Unassigned' : r.D.people.find((p) => p.userId === v)?.fullName || v)], ...(opts.portal ? [['project', 'Project', (v) => r.D.projects[v]?.name || v]] : []), ['tag', 'Tag', (v) => v]];
-    const chipsHtml = () => {
-      const chips = [...(f.q.trim() ? [`<span class="fc" data-chip="q"><span class="m">Search</span> is <b>${esc(f.q.trim())}</b><button type="button" class="ibtn" data-clearf="q" aria-label="Remove search">${ic('x', 10)}</button></span>`] : []), ...chipDefs().filter(([k]) => f[k].length).map(([k, label, nm]) => `<span class="fc" data-chip="${k}"><span class="m">${label}</span> is <b>${f[k].map((v) => esc(nm(v))).join(', ')}</b><button type="button" class="ibtn" data-clearf="${k}" aria-label="Remove ${label} filter">${ic('x', 10)}</button></span>`)];
-      return chips.length ? `<div class="fbar" id="tv-chips">${chips.join('')}<button class="fc add" type="button" data-act="filter">${ic('plus', 11)}Filter</button><button class="fc add" type="button" id="f-clear">Clear filters</button></div>` : '';
-    };
+    const chipsHtml = () => S.chipsBar(st.q.trim() ? [`<span class="fc" data-chip="q"><span class="m">Search</span> is <b>${esc(st.q.trim())}</b><button type="button" class="ibtn" data-clearf="q" aria-label="Remove search">${ic('x', 10)}</button></span>`] : []);
     const dueBtn = (t) => `<button type="button" class="due${t.overdue ? ' over' : ''}${t.dueDate ? '' : ' none'}" data-pick="due" title="${t.dueDate ? (t.overdue ? 'Overdue' : 'Due date') : 'Set a due date'} (D)" aria-label="Due date">${t.dueDate ? esc(day(t.dueDate, ctx)) : ic('cal', 13)}</button>`;
     const hrefOf = (t) => `#/p/${ctx.slug}/projects/${t.projectId}/tasks/${t.id}${opts.from ? `?from=${opts.from}` : ''}`;
     const labels = (t, n = 2) => t.tags.slice(0, n).map((x) => `<span class="tag">${esc(x)}</span>`).join('');
     const subBadge = (t) => (t.subtaskCount ? `<span class="subc" title="${t.subtasksDone} of ${t.subtaskCount} subtasks closed">${ic('sub', 11)}${t.subtasksDone}/${t.subtaskCount}</span>` : '');
+    /** One cell for a column. Status, owners and due date keep their inline pickers; the rest show the value (a custom field's answer too). */
+    const cellHtml = (f, t) => {
+      const w = f.width ? ` style="width:${f.width}px"` : '';
+      switch (f.field) {
+        case 'key': return `<span class="cc c-key mono"${w}>${esc(t.key)}</span>`;
+        case 'title': return `<span class="cc title c-title">${t.parentId ? `<span class="subi" title="Subtask">${ic('sub', 12)}</span>` : ''}<a class="tt" href="${hrefOf(t)}">${esc(t.title)}</a>${subBadge(t)}${labels(t)}</span>`;
+        case 'status': return `<span class="cc st"${w}><button type="button" class="si" data-pick="status" title="Status: ${esc(t.status.name)} (S)" aria-label="Status: ${esc(t.status.name)}">${statusIcon(t.status)}</button><span>${esc(t.status.name)}</span></span>`;
+        case 'priority': return `<span class="cc"${w}><button type="button" class="pbl" data-pick="priority" aria-label="Priority: ${esc(PRIO[t.priority])}">${prioIcon(t.priority)}<span>${t.priority === 'NONE' ? '<span class="mut">None</span>' : esc(PRIO[t.priority])}</span></button></span>`;
+        case 'owners': return `<span class="cc"${w}><button type="button" class="asg" data-pick="owner" title="Owners: ${esc(t.owners.map((o) => o.name).join(', ') || 'none')} (A)" aria-label="Owners">${ownerStack(t.owners)}</button></span>`;
+        case 'dueDate': return `<span class="cc c-due"${w}>${dueBtn(t)}</span>`;
+        case 'project': return `<span class="cc c-pj"${w} title="${esc(t.projectName)}">${esc(t.projectName)}</span>`;
+        case 'tags': return `<span class="cc"${w}>${t.tags.length ? labels(t, 3) : '<span class="mut">—</span>'}</span>`;
+        case 'list': return `<span class="cc"${w}>${esc(t.listName)}</span>`;
+        case 'completion': return `<span class="cc"${w}>${t.completion}%</span>`;
+        case 'isSubtask': return `<span class="cc"${w}>${S.cellText(f, !!t.parentId)}</span>`;
+        case 'overdue': return `<span class="cc"${w}>${S.cellText(f, t.overdue)}</span>`;
+        case 'statusType': return `<span class="cc"${w}>${S.cellText(f, t.status.type)}</span>`;
+        case 'createdAt': return `<span class="cc"${w}>${t.createdAt ? S.cellText(f, new Date(t.createdAt).toISOString().slice(0, 10)) : '<span class="mut">—</span>'}</span>`;
+        case 'startDate': case 'workHours': return `<span class="cc"${w}>${S.cellText(f, t[f.field])}</span>`;
+        default: return `<span class="cc"${w}>${S.cellText(f, t.customValues?.[f.field])}</span>`;
+      }
+    };
     const rowHtml = (t) => {
       const on = r.checked.has(t.id);
       return `<div class="trow${t.closed ? ' done' : ''}${t.parentId ? ' sub' : ''}${r.focus === t.id ? ' focus' : ''}${on ? ' checked' : ''}" data-open="${esc(t.id)}" data-pid="${esc(t.projectId)}" role="row" aria-label="${esc(t.key)} ${esc(t.title)}">
         <span class="pc"><button type="button" class="pb" data-pick="priority" title="Priority: ${esc(PRIO[t.priority])} (P)" aria-label="Priority: ${esc(PRIO[t.priority])}">${prioIcon(t.priority)}</button><button type="button" class="chk" data-check="${esc(t.id)}" aria-label="Select ${esc(t.key)}" aria-pressed="${on}"><span class="cbx">${on ? '✓' : ''}</span></button></span>
-        <span class="c-key mono">${esc(t.key)}</span>
-        <button type="button" class="si" data-pick="status" title="Status: ${esc(t.status.name)} (S)" aria-label="Status: ${esc(t.status.name)}">${statusIcon(t.status)}</button>
-        <span class="c-title">${t.parentId ? `<span class="subi" title="Subtask">${ic('sub', 12)}</span>` : ''}<a class="tt" href="${hrefOf(t)}">${esc(t.title)}</a>${subBadge(t)}${labels(t)}</span>
-        <span class="hint">${kbd('S')}${kbd('P')}${kbd('A')}</span>
-        ${opts.portal ? `<span class="c-pj" title="${esc(t.projectName)}">${esc(t.projectName)}</span>` : ''}
-        <button type="button" class="asg" data-pick="owner" title="Owners: ${esc(t.owners.map((o) => o.name).join(', ') || 'none')} (A)" aria-label="Owners">${ownerStack(t.owners)}</button>
-        <span class="c-due">${dueBtn(t)}</span></div>`;
+        ${S.columns().map((f) => cellHtml(f, t)).join('')}
+        <span class="hint">${kbd('S')}${kbd('P')}${kbd('A')}</span></div>`;
     };
+    /** The header row above the groups: the chosen columns, click one to sort on the server. */
+    const colHeadHtml = () => `<div class="tv-colhead" role="row"><span class="ch" style="width:20px"></span>${S.headerCells((f, attrs, label) => `<span class="ch${f.pinned ? ' title' : ''}" ${attrs}${f.pinned ? '' : ` style="width:${f.width}px"`}>${label}</span>`)}</div>`;
+    const moreHtml = () => (r.D.next ? `<div class="tv-loadmore"><span>Showing ${r.D.tasks.length} of ${r.D.total}</span><button class="tb" type="button" data-more${r.more ? ' disabled' : ''}>${r.more ? 'Loading…' : 'Load more'}</button></div>` : `<div class="tv-loadmore"><span>${plural(r.D.total, 'task')}</span></div>`);
     const cardHtml = (t) => `<article class="card${t.closed ? ' done' : ''}${r.focus === t.id ? ' focus' : ''}" draggable="${canEdit(t)}" data-card="${esc(t.id)}" data-open="${esc(t.id)}" data-pid="${esc(t.projectId)}" aria-label="${esc(t.key)} ${esc(t.title)}">
         <div class="t1"><span class="mono">${esc(t.key)}</span>${opts.portal ? `<span class="c-pj">${esc(t.projectName)}</span>` : ''}<span class="sp"></span><button type="button" class="asg" data-pick="owner" aria-label="Owners" title="Owners (A)">${ownerStack(t.owners, 20)}</button></div>
         <a class="ct" href="${hrefOf(t)}">${esc(t.title)}</a>
@@ -268,55 +290,56 @@ const TaskList = (() => {
       const projs = r.D.projectList.filter((p) => p.canCreate);
       return `<form class="qadd" data-add="${esc(gid)}" novalidate><span class="plus" aria-hidden="true">${ic('plus', 13)}</span>${opts.portal ? `<select class="py-select" name="projectId" aria-label="Project">${projs.map((p) => `<option value="${esc(p.id)}"${p.id === r.qaProject ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select>` : ''}<input type="text" name="title" placeholder="Task title, then Enter" aria-label="Add a task" maxlength="${Store.TITLE_MAX}" autocomplete="off">${r.qa.err ? `<p class="py-field__error">${icon('alert')}${esc(r.qa.err)}</p>` : ''}</form>`;
     };
+    const groupCount = (g, key) => (key === 'none' || r.D.groupCount[g.id] === undefined ? (key === 'none' ? r.D.total : g.items.length) : r.D.groupCount[g.id]);
     const groupHead = (g, key, shut) => `<div class="gh${shut ? ' fold' : ''}" data-group-id="${esc(g.id)}" data-gkey="${key}">
         <button type="button" class="gtoggle" data-fold="${esc(`${key}:${g.id}`)}" aria-expanded="${!shut}" aria-label="${shut ? 'Expand' : 'Collapse'} ${esc(g.label)}"><span class="car">${ic('car', 12)}</span></button>
-        ${groupIcon(g, key)}<span class="gname">${esc(g.label)}</span><span class="gcount cnt">${g.items.length}</span>
+        ${groupIcon(g, key)}<span class="gname">${esc(g.label)}</span><span class="gcount cnt">${groupCount(g, key)}</span>
         ${g.list ? `${g.list.isDefault ? '<span class="chip">Default</span>' : ''}${g.list.flag === 'EXTERNAL' ? '<span class="chip">External</span>' : ''}${g.list.archived ? '<span class="chip">Archived</span>' : ''}` : ''}
         <span class="sp"></span>${canCreateAny() && !(g.list && g.list.archived) ? `<button type="button" class="ibtn gplus" data-qa="${esc(g.id)}" aria-label="Add a task to ${esc(g.label)}" title="Add a task">${ic('plus')}</button>` : ''}</div>`;
     const listHtml = (tasks) => {
       r.order = []; const key = groupKey();
       const gs = buildGroups(tasks, key);
-      return `<div class="tlist" id="tv-list">${gs.map((g) => {
+      return `<div class="tlist" id="tv-list">${colHeadHtml()}${gs.map((g) => {
         const fk = `${key}:${g.id}`, shut = !!st.fold[fk];
         if (!shut) g.items.forEach((t) => r.order.push(t.id));
         return `<section class="tgroup${g.list?.archived ? ' archived' : ''}" data-group="${esc(g.id)}" data-list="${esc(g.list?.id || '')}" aria-label="${esc(g.label)}">${groupHead(g, key, shut)}${shut ? '' : `${g.items.map(rowHtml).join('')}${!g.items.length ? `<div class="tempty">${filtered() ? 'No tasks match the filters.' : 'No tasks here yet.'}</div>` : ''}${qaHtml(g.id)}`}</section>`;
-      }).join('')}${canCreateAny() ? `<button type="button" class="qrow" data-act="new">${ic('plus')}New task ${kbd('C')}</button>` : ''}</div>`;
+      }).join('')}${canCreateAny() ? `<button type="button" class="qrow" data-act="new">${ic('plus')}New task ${kbd('C')}</button>` : ''}${moreHtml()}</div>`;
     };
     const boardHtml = (tasks) => {
       r.order = []; const key = boardKey();
       const gs = buildGroups(tasks, key);
       return `<div class="board" id="tv-board">${gs.map((g) => {
         g.items.forEach((t) => r.order.push(t.id));
-        return `<section class="col" data-col="${esc(g.id)}" aria-label="${esc(g.label)}"><h3>${groupIcon(g, key)}<span class="gname">${esc(g.label)}</span><span class="cnt gcount">${g.items.length}</span><span class="sp"></span>${canCreateAny() ? `<button type="button" class="ibtn" data-qa="${esc(g.id)}" aria-label="Add a task to ${esc(g.label)}" title="Add a task">${ic('plus')}</button>` : ''}</h3>
+        return `<section class="col" data-col="${esc(g.id)}" aria-label="${esc(g.label)}"><h3>${groupIcon(g, key)}<span class="gname">${esc(g.label)}</span><span class="cnt gcount">${groupCount(g, key)}</span><span class="sp"></span>${canCreateAny() ? `<button type="button" class="ibtn" data-qa="${esc(g.id)}" aria-label="Add a task to ${esc(g.label)}" title="Add a task">${ic('plus')}</button>` : ''}</h3>
           <div class="cards">${qaHtml(g.id)}${g.items.map(cardHtml).join('')}${g.items.length ? '' : '<div class="colempty">No tasks</div>'}</div></section>`;
-      }).join('')}</div>`;
+      }).join('')}</div>${moreHtml().replace('tv-loadmore', 'tv-loadmore tv-board-more')}`;
     };
     const bodyHtml = () => {
       if (r.error) return `<div class="py-alert" role="alert">${icon('alert')}<span>${esc(r.error)}</span></div>`;
       if (!r.D) return '<p class="py-caption" style="padding:16px">Loading tasks…</p>';
       const tasks = visibleTasks();
       if (!tasks.length) { r.order = []; return `<div class="empty">${ic('stack', 34)}<b>${filtered() ? 'No tasks match the filters.' : (opts.emptyHint || 'No tasks yet.')}</b>${filtered() ? '<button class="tb" type="button" data-clearall style="margin-top:8px">Clear filters</button>' : ''}</div>`; }
-      return st.view === 'board' ? boardHtml(tasks) : listHtml(tasks);
+      return mode() === 'board' ? boardHtml(tasks) : listHtml(tasks);
     };
     const bulkHtml = () => (r.checked.size ? `<div class="selbar" role="toolbar" aria-label="Bulk actions"><b>${r.checked.size} selected</b><button class="tb" type="button" data-bulk="status">Status</button><button class="tb" type="button" data-bulk="owner">Owner</button><button class="tb" type="button" data-bulk="priority">Priority</button><button class="ibtn" type="button" data-bulk="clear" aria-label="Clear selection">${ic('x')}</button></div>` : '');
-    const hintsHtml = () => `<div class="hints">${st.view === 'board' ? '<span>Drag cards between columns to change them</span>' : `<span>${kbd('J')}${kbd('K')} move</span><span>${kbd('Space')} peek</span><span>${kbd('Enter')} open</span><span>${kbd('S')} status</span><span>${kbd('P')} priority</span><span>${kbd('A')} owner</span><span>${kbd('X')} select</span>`}<span>${kbd('C')} new task</span><span>${kbd('Ctrl')}${kbd('K')} commands</span></div>`;
+    const hintsHtml = () => `<div class="hints">${mode() === 'board' ? '<span>Drag cards between columns to change them</span>' : `<span>${kbd('J')}${kbd('K')} move</span><span>${kbd('Space')} peek</span><span>${kbd('Enter')} open</span><span>${kbd('S')} status</span><span>${kbd('P')} priority</span><span>${kbd('A')} owner</span><span>${kbd('X')} select</span>`}<span>${kbd('C')} new task</span><span>${kbd('Ctrl')}${kbd('K')} commands</span></div>`;
     const barHtml = () => `<div class="tv-bar" role="toolbar" aria-label="Task view">
-        <button class="tb" type="button" data-act="filter">${ic('filter')}Filter</button>
-        <div class="tsearch"><span aria-hidden="true">${ic('search', 13)}</span><input type="search" id="f-q" placeholder="Search tasks" aria-label="Search tasks" value="${esc(f.q)}" autocomplete="off"></div>
+        ${S.loaded ? S.toolbarHtml() : ''}
+        <div class="tsearch"><span aria-hidden="true">${ic('search', 13)}</span><input type="search" id="f-q" placeholder="Search tasks" aria-label="Search tasks" value="${esc(st.q)}" autocomplete="off"></div>
         <span class="sp"></span>${opts.extra ? opts.extra() : ''}
         <button class="tb" type="button" data-act="display" id="display-btn" aria-haspopup="true">${ic('disp')}Display</button>
         ${canCreateAny() ? `<button class="tb pri" type="button" id="new-task" data-act="new">${ic('plus')}New task</button>` : ''}</div>`;
     const noticeHtml = () => (r.notice ? `<div class="py-alert py-alert--ok" role="status" id="notice">${icon('check')}<span>${esc(r.notice)}</span></div>` : '');
     function paint() {
       if (r.dead) return;
-      host.innerHTML = `<div class="tv${st.view === 'board' ? ' is-board' : ''}">${barHtml()}<div id="tv-chips-host">${r.D ? chipsHtml() : ''}</div><div id="tv-notice">${noticeHtml()}</div><div class="tv-body" id="tv-body">${bodyHtml()}</div><div id="tv-bulk">${bulkHtml()}</div>${hintsHtml()}</div>`;
+      host.innerHTML = `<div class="tv${S.loaded && mode() === 'board' ? ' is-board' : ''}">${barHtml()}<div id="tv-chips-host">${r.D ? chipsHtml() : ''}</div><div id="tv-notice">${noticeHtml()}</div><div class="tv-body" id="tv-body">${bodyHtml()}</div><div id="tv-bulk">${bulkHtml()}</div>${hintsHtml()}</div>`;
       opts.wire?.(host, api);
       afterBody();
     }
     function paintBody() {
       if (!r.D) return paint();
       $('#tv-chips-host').innerHTML = chipsHtml(); $('#tv-body').innerHTML = bodyHtml(); $('#tv-bulk').innerHTML = bulkHtml(); $('#tv-notice').innerHTML = noticeHtml();
-      host.querySelector('.tv').classList.toggle('is-board', st.view === 'board');
+      host.querySelector('.tv').classList.toggle('is-board', mode() === 'board');
       afterBody();
     }
     function afterBody() {
@@ -381,38 +404,28 @@ const TaskList = (() => {
     const anchorFor = (kind, id) => host.querySelector(`[data-open="${CSS.escape(id)}"] [data-pick="${kind}"]`) || host.querySelector('#display-btn') || host;
 
     /* ----- filter menu and display popover ----- */
-    function filterMenu(anchor) {
-      const cats = chipDefs();
-      pop(anchor, { title: 'Filter', items: cats.map(([k, label]) => ({ id: k, html: label, text: label })), onPick: (k) => setTimeout(() => {
-        const label = cats.find((c) => c[0] === k)[1];
-        const items = k === 'status' ? statusGroups().map((g) => ({ id: g.id, html: `${statusIcon(g.st)}${esc(g.label)}`, text: g.label }))
-          : k === 'priority' ? PRIO_ORDER.map((p) => ({ id: p, html: `${prioIcon(p)}${p === 'NONE' ? 'No priority' : esc(PRIO[p])}`, text: PRIO[p] }))
-          : k === 'owner' ? [...r.D.people.map((p) => ({ id: p.userId, html: `${avatar(p.fullName, 18)}${esc(p.fullName)}`, text: p.fullName })), { id: 'none', html: `${avatar(null, 18)}Unassigned`, text: 'Unassigned' }]
-          : k === 'project' ? r.D.projectList.map((p) => ({ id: p.id, html: esc(p.name), text: p.name }))
-          : [...new Set(r.D.tasks.flatMap((t) => t.tags))].sort().map((x) => ({ id: x, html: `<span class="tag">${esc(x)}</span>`, text: x }));
-        items.forEach((i) => { i.on = f[k].includes(i.id); });
-        pop(anchor, { multi: true, search: `${label}…`, items, onPick: (v, it) => { if (it.on) f[k].push(v); else f[k].splice(f[k].indexOf(v), 1); paintBody(); } });
-      }, 0) });
-    }
     function displayMenu(anchor) {
       const groups = GROUPS.filter(([id]) => (opts.groups || GROUPS.map((g) => g[0])).includes(id));
       pop(anchor, { cls: 'disp', align: 'right', draw: (el) => {
         const draw = () => {
-          el.innerHTML = `<div class="pop-t">View</div><div class="seg"><button type="button" data-dv="list" class="${st.view !== 'board' ? 'on' : ''}">${ic('list')}List</button><button type="button" data-dv="board" class="${st.view === 'board' ? 'on' : ''}">${ic('board')}Board</button></div>
-            <div class="pop-t">Grouping</div>${groups.map(([id, l]) => `<button type="button" class="di${st.group === id ? ' on' : ''}" data-dg="${id}">${l}${st.group === id ? '<span class="pop-tick">✓</span>' : ''}</button>`).join('')}
+          el.innerHTML = `<div class="pop-t">View</div><div class="seg"><button type="button" data-dv="list" class="${mode() !== 'board' ? 'on' : ''}">${ic('list')}List</button><button type="button" data-dv="board" class="${mode() === 'board' ? 'on' : ''}">${ic('board')}Board</button></div>
+            <div class="pop-t">Grouping</div>${groups.map(([id, l]) => `<button type="button" class="di${groupKey() === id ? ' on' : ''}" data-dg="${id}">${l}${groupKey() === id ? '<span class="pop-tick">✓</span>' : ''}</button>`).join('')}
             <div class="pop-t">Show</div>
-            <label class="di"><input type="checkbox" id="show-sub" ${st.showSub ? 'checked' : ''}><span>Subtasks</span></label>
-            ${!opts.portal && r.D?.lists.some((l) => l.archived) ? `<label class="di"><input type="checkbox" id="show-archived" ${st.showArchived ? 'checked' : ''}><span>Archived lists</span></label>` : ''}
-            ${opts.mine ? `<label class="di"><input type="checkbox" id="show-closed" ${st.showClosed ? 'checked' : ''}><span>Closed tasks</span></label>` : ''}`;
+            <label class="di"><input type="checkbox" data-show="subtasks" ${showOf().subtasks ? 'checked' : ''}><span>Subtasks</span></label>
+            ${!opts.portal && r.D?.lists.some((l) => l.archived) ? `<label class="di"><input type="checkbox" data-show="archivedLists" ${showOf().archivedLists ? 'checked' : ''}><span>Archived lists</span></label>` : ''}
+            ${opts.mine ? `<label class="di"><input type="checkbox" data-show="closed" ${showOf().closed ? 'checked' : ''}><span>Closed tasks</span></label>` : ''}
+            ${S.displaySections()}`;
         };
         draw();
-        el.addEventListener('click', (e) => {
-          const v = e.target.closest('[data-dv]'), g = e.target.closest('[data-dg]');
-          if (v) { st.view = v.dataset.dv; save(); paintBody(); draw(); }
-          if (g) { st.group = g.dataset.dg; save(); paintBody(); draw(); }
-          const cb = e.target.closest('input[type=checkbox]');
-          if (cb) { if (cb.id === 'show-sub') st.showSub = cb.checked; if (cb.id === 'show-archived') st.showArchived = cb.checked; if (cb.id === 'show-closed') st.showClosed = cb.checked; save(); paintBody(); }
-        });
+        const onEvent = (e) => {
+          if (S.displayClick(e)) return draw(); // columns and sort
+          if (e.type !== 'click') return;
+          const v = e.target.closest('[data-dv]'), g = e.target.closest('[data-dg]'), cb = e.target.closest('[data-show]');
+          if (v) { S.change({ mode: v.dataset.dv }, 'mode'); draw(); }
+          if (g) { S.change({ groupBy: g.dataset.dg }, 'group'); draw(); }
+          if (cb) S.change({ show: { ...showOf(), [cb.dataset.show]: cb.checked } }, 'show');
+        };
+        el.addEventListener('click', onEvent); el.addEventListener('change', onEvent);
       } });
     }
 
@@ -427,7 +440,7 @@ const TaskList = (() => {
       else if (key === 'due') { if (gid === 'today') d.dueDate = r.D.today; else if (gid === 'week') d.dueDate = addDays(r.D.today, 3); else if (gid === 'later') d.dueDate = addDays(r.D.today, 14); }
       return d;
     }
-    const activeKey = () => (st.view === 'board' ? boardKey() : groupKey());
+    const activeKey = () => (mode() === 'board' ? boardKey() : groupKey());
     async function createFromDefaults(d, title, extra = {}) {
       const projectId = d.projectId || opts.lockedProject || r.D.projectList.find((p) => p.canCreate)?.id;
       const p = r.D.projects[projectId]; if (!p) throw new Error('Pick a project first.');
@@ -570,24 +583,27 @@ const TaskList = (() => {
     host.addEventListener('click', (e) => {
       const T = (sel) => e.target.closest(sel);
       let el;
+      if (T('[data-lv="clear"]')) { st.q = ''; const q = $('#f-q'); if (q) q.value = ''; } // "Clear filters" also clears the search
+      if (S.click(e.target)) return;
       if ((el = T('[data-pick]'))) { e.stopPropagation(); const id = taskIdOf(el); setFocus(id, false); const ids = r.checked.has(id) && r.checked.size > 1 ? [...r.checked] : [id]; return pick(el.dataset.pick, ids, el); }
       if ((el = T('[data-check]'))) return toggleCheck(el.dataset.check);
       if ((el = T('[data-fold]'))) { st.fold[el.dataset.fold] = !st.fold[el.dataset.fold]; save(); return paintBody(); }
       if ((el = T('[data-qa]'))) { const gid = el.dataset.qa; r.qa = r.qa && r.qa.gid === gid ? null : { gid, text: '', err: null }; if (!r.qaProject) r.qaProject = r.D.projectList.find((p) => p.canCreate)?.id; return paintBody(); }
-      if ((el = T('[data-clearf]'))) { const k = el.dataset.clearf; if (k === 'q') { f.q = ''; const q = $('#f-q'); if (q) q.value = ''; } else f[k] = []; return paintBody(); }
+      if ((el = T('[data-more]'))) return loadMore();
+      if ((el = T('[data-clearf]'))) { const k = el.dataset.clearf; if (k === 'q') { st.q = ''; const q = $('#f-q'); if (q) q.value = ''; } return reload(); }
       if ((el = T('[data-bulk]'))) { const k = el.dataset.bulk; if (k === 'clear') { r.checked.clear(); return paintBody(); } return pick(k, [...r.checked], el); }
-      if (T('#f-clear, [data-clearall]')) { st.f.q = ''; ['status', 'owner', 'priority', 'project', 'tag'].forEach((k) => { f[k] = []; }); const q = $('#f-q'); if (q) q.value = ''; return paintBody(); }
+      if (T('[data-clearall]')) { st.q = ''; const q = $('#f-q'); if (q) q.value = ''; return S.change({ rules: [] }, 'filter'); }
       if ((el = T('[data-act]'))) {
         const a = el.dataset.act;
         if (a === 'new') return openNew(null, null);
-        if (a === 'filter') return filterMenu(el);
         if (a === 'display') return displayMenu(el);
         return;
       }
       if (T('a, button, input, select, textarea, label, form')) return;
       const row = T('[data-open]'); if (row) { setFocus(row.dataset.open, false); openPeek(row.dataset.open); }
     });
-    host.addEventListener('input', (e) => { if (e.target.id === 'f-q') { f.q = e.target.value; paintBodyKeepSearch(); } if (e.target.name === 'title' && r.qa) r.qa.text = e.target.value; });
+    let searchTimer = null;
+    host.addEventListener('input', (e) => { if (e.target.id === 'f-q') { st.q = e.target.value; clearTimeout(searchTimer); searchTimer = setTimeout(reload, 250); } if (e.target.name === 'title' && r.qa) r.qa.text = e.target.value; });
     function paintBodyKeepSearch() { if (!r.D) return; $('#tv-chips-host').innerHTML = chipsHtml(); $('#tv-body').innerHTML = bodyHtml(); $('#tv-bulk').innerHTML = bulkHtml(); afterBody(); }
     host.addEventListener('change', (e) => { if (e.target.name === 'projectId' && r.qa) { r.qaProject = e.target.value; } });
     host.addEventListener('submit', (e) => { const form = e.target.closest('[data-add]'); if (form) { e.preventDefault(); submitQuick(form); } });
@@ -623,7 +639,7 @@ const TaskList = (() => {
         if (k === 'enter') { const x = byId(r.peek); closePeek(true); return Router.navigate(hrefOf(x).slice(1)); }
         return;
       }
-      if (st.view === 'board' && !r.order.length) return;
+      if (mode() === 'board' && !r.order.length) return;
       if (k === 'j' || k === 'arrowdown' || k === 'k' || k === 'arrowup') {
         e.preventDefault(); if (!r.order.length) return;
         const d = k === 'j' || k === 'arrowdown' ? 1 : -1; let i = r.order.indexOf(r.focus);
@@ -636,11 +652,11 @@ const TaskList = (() => {
       if (['s', 'p', 'a', 'd'].includes(k)) { const ids = targets(); if (!ids.length) return; e.preventDefault(); const kind = { s: 'status', p: 'priority', a: 'owner', d: 'due' }[k]; return pick(kind, ids, anchorFor(kind, ids[0])); }
     };
     document.addEventListener('keydown', onKey);
-    const paletteCommands = () => [...(canCreateAny() ? [{ label: 'Create new task', run: () => openNew(null, null) }] : []), { label: 'Switch to list view', run: () => { st.view = 'list'; save(); paintBody(); } }, { label: 'Switch to board view', run: () => { st.view = 'board'; save(); paintBody(); } },
-      ...GROUPS.filter(([id]) => (opts.groups || GROUPS.map((g) => g[0])).includes(id)).map(([id, l]) => ({ label: `Group by ${l.toLowerCase()}`, run: () => { st.group = id; save(); paintBody(); } }))];
+    const paletteCommands = () => [...(canCreateAny() ? [{ label: 'Create new task', run: () => openNew(null, null) }] : []), { label: 'Switch to list view', run: () => S.change({ mode: 'list' }, 'mode') }, { label: 'Switch to board view', run: () => S.change({ mode: 'board' }, 'mode') },
+      ...GROUPS.filter(([id]) => (opts.groups || GROUPS.map((g) => g[0])).includes(id)).map(([id, l]) => ({ label: `Group by ${l.toLowerCase()}`, run: () => S.change({ groupBy: id }, 'group') }))];
 
-    const api = { refresh, paint, paintBody, setNotice, state: st, data: () => r.D, toast,
-      destroy() { r.dead = true; document.removeEventListener('keydown', onKey); closePop(); r.peekHost?.remove(); r.peekHost = null; } };
+    const api = { refresh, reload, paint, paintBody, setNotice, state: st, data: () => r.D, toast, view: S,
+      destroy() { r.dead = true; S.destroy(); document.removeEventListener('keydown', onKey); closePop(); r.peekHost?.remove(); r.peekHost = null; } };
     paint(); refresh();
     return api;
   }

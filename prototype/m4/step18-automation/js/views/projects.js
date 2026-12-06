@@ -212,48 +212,82 @@ const Projects = (() => {
   }
 
   /* ---------- list ---------- */
+  /**
+   * The list never filters: it sends a query (search, filter rules, sort, page) to Store.queryProjects and draws what comes back.
+   * The ListView session (js/views/listview.js) owns the rules, the columns and the saved views; "Load more" asks for the next page.
+   */
   function list(el, ctx) {
-    const s = { items: null, q: '', status: 'ALL', owner: 'ALL', sort: 'name', error: null, notice: takeFlash() };
-    const canCreate = ctx.can('PROJECTS_CREATE');
-    const SORTS = { name: (a, b) => a.name.localeCompare(b.name), key: (a, b) => a.key.localeCompare(b.key), end: (a, b) => (a.endDate || '9999').localeCompare(b.endDate || '9999'), status: (a, b) => a.status.localeCompare(b.status) };
-    const visible = () => (s.items || []).filter((p) => (s.status === 'ALL' || p.status === s.status) && (s.owner === 'ALL' || p.owner.id === s.owner)
-      && (!s.q.trim() || `${p.name} ${p.key}`.toLowerCase().includes(s.q.trim().toLowerCase()))).sort(SORTS[s.sort]);
+    const s = { items: null, total: 0, next: null, q: '', error: null, notice: takeFlash(), more: false };
+    const canCreate = ctx.can('PROJECTS_CREATE'), portalId = ctx.portal.id;
+    let S = null, timer = null, seq = 0;
+    const person = (o) => `<div class="person"><span class="py-avatar py-avatar--sm">${esc(initials(o.name))}</span><div><strong>${esc(o.name)}</strong></div></div>`;
+    /** One cell per column; a custom field shows its answer as text. */
+    const cell = (f, p) => {
+      switch (f.field) {
+        case 'name': return `<td><div class="proj"><span class="key">${esc(p.key)}</span><div><strong>${esc(p.name)}</strong>${p.description ? `<small>${esc(p.description)}</small>` : ''}</div></div></td>`;
+        case 'status': return `<td>${pill(p.status)}</td>`;
+        case 'owner': return `<td>${person(p.owner)}</td>`;
+        case 'progress': return `<td>${progress(p)}</td>`;
+        case 'startDate': case 'endDate': return `<td class="nowrap">${p[f.field] ? esc(day(p[f.field], ctx)) : '<span class="mut">—</span>'}</td>`;
+        case 'key': return `<td class="mono">${esc(p.key)}</td>`;
+        case 'visibility': return `<td>${S.cellText(f, p.visibility)}</td>`;
+        case 'memberCount': return `<td>${p.memberCount}</td>`;
+        case 'createdAt': return `<td class="nowrap">${p.createdAt ? S.cellText(f, new Date(p.createdAt).toISOString().slice(0, 10)) : '<span class="mut">—</span>'}</td>`;
+        case 'description': return `<td class="lv-desc">${esc(p.description || '')}</td>`;
+        default: return `<td>${S.cellText(f, p.customValues?.[f.field])}</td>`;
+      }
+    };
     const render = (s) => {
-      const rows = visible().map((p) => `<tr class="click" data-open="${esc(p.id)}" tabindex="0" role="link" aria-label="Open ${esc(p.name)}">
-        <td><div class="proj"><span class="key">${esc(p.key)}</span><div><strong>${esc(p.name)}</strong>${p.description ? `<small>${esc(p.description)}</small>` : ''}</div></div></td>
-        <td>${pill(p.status)}</td>
-        <td><div class="person"><span class="py-avatar py-avatar--sm">${esc(initials(p.owner.name))}</span><div><strong>${esc(p.owner.name)}</strong></div></div></td>
-        <td>${progress(p)}</td><td class="nowrap">${esc(dates(p, ctx))}</td><td class="chev">${icon('chevron-right')}</td></tr>`).join('');
-      const filtering = s.q || s.status !== 'ALL' || s.owner !== 'ALL';
+      if (!S) return `<div class="users-page projects-page"><p class="py-caption" style="padding:16px">Loading projects…</p></div>`;
+      const cols = S.columns();
+      const rows = (s.items || []).map((p) => `<tr class="click" data-open="${esc(p.id)}" tabindex="0" role="link" aria-label="Open ${esc(p.name)}">${cols.map((f) => cell(f, p)).join('')}<td class="chev">${icon('chevron-right')}</td></tr>`).join('');
+      const filtering = s.q || S.activeRules().length;
       const empty = !s.items ? 'Loading projects…' : filtering ? 'No projects match.' : canCreate ? 'No projects yet. Create the first one.' : 'You are not in any project yet.';
-      const owners = [...new Map((s.items || []).map((p) => [p.owner.id, p.owner.name])).entries()];
       return `<div class="users-page projects-page">
-        <div class="page-title"><div><h1>Projects</h1><p>${s.items ? `${s.items.length} you can see in ${esc(ctx.portal.name)}` : ' '}</p></div>
+        <div class="page-title"><div><h1>Projects</h1><p>${s.items ? `${s.total} ${filtering ? 'match' : 'you can see'} in ${esc(ctx.portal.name)}` : ' '}</p></div>
           <div class="page-actions"><a class="py-btn py-btn--ghost" href="${base(ctx)}/trash">${icon('inbox')}Trash</a>
           ${canCreate ? `<a class="py-btn py-btn--primary" href="${base(ctx)}/new">${icon('plus')}New project</a>` : ''}</div></div>
         ${s.error ? alertBox(s.error) : ''}${s.notice ? `<div class="py-alert py-alert--ok" role="status">${icon('check')}<span>${esc(s.notice)}</span></div>` : ''}
         <section class="panel">
-          <div class="filters">
+          <div class="filters lv-toolbar">${S.toolbarHtml()}
             <label class="py-input-wrap search">${icon('search')}<input id="p-search" name="q" placeholder="Search by name or key" aria-label="Search projects" value="${esc(s.q)}" /></label>
-            <select class="py-select" name="status" aria-label="Filter by status">${options([['ALL', 'All statuses'], ...Store.PROJECT_STATUSES.map((x) => [x.name, x.name])], s.status)}</select>
-            <select class="py-select" name="owner" aria-label="Filter by owner">${options([['ALL', 'All owners'], ...owners], s.owner)}</select>
-            <select class="py-select" name="sort" aria-label="Sort by">${options([['name', 'Sort: name'], ['key', 'Sort: key'], ['end', 'Sort: end date'], ['status', 'Sort: status']], s.sort)}</select>
-          </div>
-          <div class="table-wrap"><table>
-            <thead><tr><th>Project</th><th>Status</th><th>Owner</th><th>Progress</th><th>Dates</th><th></th></tr></thead>
-            <tbody>${rows || `<tr><td colspan="6" class="empty">${empty}</td></tr>`}</tbody></table></div>
+            <span class="sp"></span><button class="tb" type="button" id="p-display" aria-haspopup="true">${TaskList.ic('disp')}Display</button></div>
+          ${S.chipsBar()}
+          <div class="table-wrap"><table class="lv-table">
+            <thead><tr>${S.headerCells((f, attrs, label) => `<th ${attrs}>${label}</th>`)}<th></th></tr></thead>
+            <tbody>${rows || `<tr><td colspan="${cols.length + 1}" class="empty">${empty}</td></tr>`}</tbody></table></div>
+          ${s.next ? `<div class="lv-more"><span>Showing ${s.items.length} of ${s.total}</span><button class="py-btn py-btn--secondary" type="button" id="p-more"${s.more ? ' disabled' : ''}>${s.more ? 'Loading…' : 'Load more'}</button></div>` : (s.items?.length ? `<div class="lv-more"><span>${s.total === 1 ? '1 project' : `${s.total} projects`}</span></div>` : '')}
         </section></div>`;
     };
     let api;
     const repaint = () => { const had = document.activeElement?.id === 'p-search', pos = document.activeElement?.selectionStart; api.paint(); if (had) { const n = el.querySelector('#p-search'); n.focus(); n.setSelectionRange(pos, pos); } };
-    const load = async () => { try { s.items = await Store.projects(ctx.portal.id); } catch (err) { s.items = s.items || []; s.error = err.message; } repaint(); };
-    api = component(el, s, render, (el) => {
-      sync(el, s, () => repaint());
-      const open = (id) => Router.navigate(`${base(ctx).slice(1)}/${id}`);
-      el.querySelectorAll('[data-open]').forEach((r) => { r.addEventListener('click', () => open(r.dataset.open)); r.addEventListener('keydown', (e) => { if (e.key === 'Enter') open(r.dataset.open); }); });
-
+    /** Ask the server again from the first page (or for more of the same query). */
+    const query = async ({ more = false } = {}) => {
+      const mine = ++seq;
+      const q = S.buildQuery(s.q, { page: { size: ListQuery.PAGE_SIZE, ...(more ? { cursor: s.next } : {}) } });
+      try {
+        const r = await Store.queryProjects(portalId, q); if (mine !== seq) return;
+        s.items = more ? [...s.items, ...r.items] : r.items; s.total = r.total; s.next = r.nextCursor; s.error = null;
+      } catch (err) { if (mine !== seq) return; s.items = s.items || []; s.error = err.message; }
+      s.more = false; repaint();
+    };
+    el.addEventListener('click', (e) => {
+      if (!S) return;
+      if (S.click(e.target)) return;
+      if (e.target.closest('#p-display')) return S.openDisplay(e.target.closest('#p-display'));
+      if (e.target.closest('#p-more')) { s.more = true; repaint(); return void query({ more: true }); }
+      const row = e.target.closest('[data-open]'); if (row && !e.target.closest('a, button')) Router.navigate(`${base(ctx).slice(1)}/${row.dataset.open}`);
     });
-    load();
+    el.addEventListener('keydown', (e) => { const row = e.target.closest?.('[data-open]'); if (row && e.key === 'Enter') Router.navigate(`${base(ctx).slice(1)}/${row.dataset.open}`); });
+    el.addEventListener('input', (e) => { if (e.target.id === 'p-search') { s.q = e.target.value; clearTimeout(timer); timer = setTimeout(() => query(), 250); } });
+    api = component(el, s, render, () => {});
+    (async () => {
+      try {
+        S = ListView.session({ ctx, entity: 'PROJECT', listKey: 'projects', defaults: { columns: ['name', 'status', 'owner', 'progress', 'startDate', 'endDate'] }, onChange: () => { query(); } });
+        await S.load();
+      } catch (err) { s.error = err.message; s.items = []; }
+      if (S?.loaded) await query(); else repaint();
+    })();
   }
 
   /* ---------- overview ---------- */

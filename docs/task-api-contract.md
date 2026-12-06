@@ -97,6 +97,8 @@ number. Filters (all optional, AND): `listId`, `status` (a status id), `statusTy
 `priority`, `q` (title, display id or tag, any case), `parentId` (direct subtasks of that task), `trashed=true` (the trash:
 top of each trashed branch, newest first; needs TASKS_DELETE).
 
+`POST /tasks/query` (TASKS_VIEW) is the list the screens use: the body is the list query of `docs/requirements/08-views.md` section 11a plus `scope` (`mine` or `all`) and `projectId` (a project's own Tasks tab), and the answer is `{ items: [Task + customValues for the requested fields], total, nextCursor, groups }`; filtering, search, sort, grouping counts and paging all happen in the database. `GET /tasks/fields?projectId=` returns the field catalogue (module fields and active custom fields). The simple `GET` list below stays for existing callers and the public API.
+
 `GET /tasks` (TASKS_VIEW) is the portal-wide list (the Tasks module): the live tasks, subtasks included, of every project the caller may
 see. Same visibility as the per-project list: Admin all projects, others members and public projects, a Client never public
 ones and only tasks of `EXTERNAL` lists. A project the caller cannot see contributes nothing. Query (all optional, AND):

@@ -18,14 +18,15 @@ const AllTasks = (() => {
         <div class="page-title"><div><h1>Tasks</h1><p>${s.tab === 'mine' ? 'Tasks assigned to you, across all projects.' : 'Every task in the projects you can see.'}</p></div></div>
         <nav class="ptabs" aria-label="Task views"><a href="#/p/${esc(ctx.slug)}/tasks" id="tab-mine" ${s.tab === 'mine' ? 'class="active" aria-current="page"' : ''}>My Tasks</a><a href="#/p/${esc(ctx.slug)}/tasks?tab=all" id="tab-all" ${s.tab === 'all' ? 'class="active" aria-current="page"' : ''}>All Tasks</a></nav>
         <div id="tv-host"></div></div>`;
-    const load = async () => {
-      const [d, people] = await Promise.all([Store.allTasks(portalId, { scope: s.tab }), s.people.length ? s.people : Store.projectPeople(portalId)]);
+    const scopeOf = () => (s.tab === 'mine' ? { mine: true } : {});
+    const load = async (query) => {
+      const [d, people] = await Promise.all([Store.queryTasks(portalId, scopeOf(), query), s.people.length ? s.people : Store.projectPeople(portalId)]);
       s.people = people;
-      return { tasks: d.tasks, projects: d.projects, lists: [], people, today: d.today };
+      return { tasks: d.tasks, total: d.total, nextCursor: d.nextCursor, groups: d.groups, projects: d.projects, lists: [], people, today: d.today };
     };
     const mountEngine = (notice) => {
       engine?.destroy();
-      engine = TaskList.mount(el.querySelector('#tv-host'), { ctx, key: s.tab, state: s.states[s.tab], portal: true, mine: s.tab === 'mine', defaultGroup: s.tab === 'mine' ? 'due' : 'status', groups: ['status', 'list', 'owner', 'priority', 'due', 'none'],
+      engine = TaskList.mount(el.querySelector('#tv-host'), { ctx, key: s.tab, scope: scopeOf(), state: s.states[s.tab], portal: true, mine: s.tab === 'mine', defaultGroup: s.tab === 'mine' ? 'due' : 'status', groups: ['status', 'list', 'owner', 'priority', 'due', 'none'],
         load, notice, from: s.tab === 'all' ? 'tasks-all' : 'tasks',
         emptyHint: s.tab === 'mine' ? 'Nothing assigned to you that is open. Tasks you own show up here.' : 'No tasks yet. Tasks from the projects you can see show up here.' });
     };

@@ -530,6 +530,61 @@ const Store = (() => {
     return n;
   }
 
+  /* ---------- list queries (the contract is in js/query.js): fields, filter, sort, page, and saved views ---------- */
+  const PRIORITY_OPTIONS = TASK_PRIORITIES.map(([id, label]) => ({ id, label }));
+  const peopleOptions = (portalId) => db.members.filter((x) => x.portalId === portalId && x.status === 'ACTIVE').map((x) => ({ id: x.userId, label: userById(x.userId).fullName })).sort((a, b) => a.label.localeCompare(b.label));
+  const customType = (f) => ListQuery.TYPE_OF_CUSTOM[f.type] || 'TEXT';
+  const customOptions = (portalId, f) => (f.type === 'USER' ? peopleOptions(portalId) : (f.options || []).filter((o) => o.active).map((o) => ({ id: o.id, label: o.label })));
+  /** [id, label, type, sortable, default column?, width, extras]: the module's own fields. */
+  const D = (field, label, type, o = {}) => ({ field, label, type, source: 'default', sortable: true, defaultColumn: false, width: 120, options: [], ...o });
+  const PROJECT_DEFAULT_FIELDS = (portalId) => [
+    D('name', 'Project', 'TEXT', { pinned: true, defaultColumn: true, width: 0 }), D('key', 'Key', 'TEXT', { width: 80 }), D('description', 'Description', 'TEXT', { width: 220 }),
+    D('status', 'Status', 'SELECT', { defaultColumn: true, width: 130, options: PROJECT_STATUSES.map((s) => ({ id: s.name, label: s.name })) }),
+    D('owner', 'Owner', 'USER', { defaultColumn: true, width: 160, options: peopleOptions(portalId) }),
+    D('progress', 'Progress', 'NUMBER', { defaultColumn: true, width: 150 }), D('startDate', 'Start date', 'DATE', { defaultColumn: true, width: 110 }), D('endDate', 'End date', 'DATE', { defaultColumn: true, width: 110 }),
+    D('visibility', 'Visibility', 'SELECT', { width: 100, options: [{ id: 'PRIVATE', label: 'Private' }, { id: 'PUBLIC', label: 'Public' }] }),
+    D('memberCount', 'Members', 'NUMBER', { width: 90 }), D('createdAt', 'Created', 'DATE', { width: 110 }),
+  ];
+  const TASK_DEFAULT_FIELDS = (portalId, projs, scope) => {
+    const statuses = new Map(), lists = [];
+    projs.forEach((p) => { statusList(projectTaskLayout(portalId, p)).forEach((x) => { if (!statuses.has(x.name)) statuses.set(x.name, x); }); listsOf(p.id).forEach((l) => lists.push({ id: l.id, label: scope.projectId ? l.name : `${p.name} / ${l.name}` })); });
+    const tags = [...new Set(db.tasks.filter((t) => t.portalId === portalId && !t.deletedAt).flatMap((t) => t.tags))].sort().map((x) => ({ id: x, label: x }));
+    return [
+      D('key', 'Key', 'TEXT', { defaultColumn: true, width: 70 }), D('title', 'Task', 'TEXT', { pinned: true, defaultColumn: true, width: 0 }),
+      D('status', 'Status', 'SELECT', { defaultColumn: true, width: 130, options: [...statuses.values()].map((x) => ({ id: x.name, label: x.name })) }),
+      D('statusType', 'Status type', 'SELECT', { width: 100, options: [{ id: 'OPEN', label: 'Open' }, { id: 'CLOSED', label: 'Closed' }] }),
+      D('priority', 'Priority', 'SELECT', { width: 100, options: PRIORITY_OPTIONS }),
+      D('owners', 'Owners', 'MULTI', { defaultColumn: true, width: 110, sortable: false, options: peopleOptions(portalId) }),
+      D('startDate', 'Start date', 'DATE', { width: 110 }), D('dueDate', 'Due date', 'DATE', { defaultColumn: true, width: 110 }),
+      D('completion', 'Completion %', 'NUMBER', { width: 100 }), D('workHours', 'Work hours', 'NUMBER', { width: 100 }),
+      D('tags', 'Tags', 'MULTI', { width: 160, sortable: false, options: tags }),
+      D('list', 'Task list', 'SELECT', { width: 150, options: lists }),
+      ...(scope.projectId ? [] : [D('project', 'Project', 'SELECT', { defaultColumn: true, width: 150, options: projs.map((p) => ({ id: p.id, label: p.name })) })]),
+      D('isSubtask', 'Is a subtask', 'BOOL', { width: 100, sortable: false }), D('overdue', 'Overdue', 'BOOL', { width: 90, sortable: false }), D('createdAt', 'Created', 'DATE', { width: 110 }),
+    ];
+  };
+  const catalogue = (portalId, entity, projs, scope) => [
+    ...(entity === 'TASK' ? TASK_DEFAULT_FIELDS(portalId, projs, scope) : PROJECT_DEFAULT_FIELDS(portalId)),
+    ...activeFields(portalId, entity).map((f) => ({ field: f.apiName, label: f.label, type: customType(f), source: 'custom', sortable: !['MULTI'].includes(customType(f)), defaultColumn: false, width: 130, options: customOptions(portalId, f) })),
+  ];
+  const dayOf = (ms) => ListQuery.isoOf(new Date(ms));
+  /** The system views a person starts from; they cannot be changed, only copied. */
+  const SYSTEM_VIEWS = {
+    PROJECT: [
+      { id: 'sys:all', name: 'All projects', config: { match: 'ALL', rules: [] } },
+      { id: 'sys:active', name: 'Active projects', config: { match: 'ALL', rules: [{ field: 'status', op: 'in', value: PROJECT_STATUSES.filter((s) => s.type === 'Active').map((s) => s.name) }] } },
+      { id: 'sys:mine', name: 'Owned by me', config: { match: 'ALL', rules: [{ field: 'owner', op: 'in', value: ['@me'] }] } },
+    ],
+    TASK: [
+      { id: 'sys:all', name: 'All tasks', config: { match: 'ALL', rules: [] } },
+      { id: 'sys:open', name: 'Open tasks', config: { match: 'ALL', rules: [{ field: 'statusType', op: 'in', value: ['OPEN'] }] } },
+      { id: 'sys:assigned', name: 'Assigned to me', config: { match: 'ALL', rules: [{ field: 'owners', op: 'has_any', value: ['@me'] }] } },
+      { id: 'sys:week', name: 'Due this week', config: { match: 'ALL', rules: [{ field: 'statusType', op: 'in', value: ['OPEN'] }, { field: 'dueDate', op: 'between', value: { from: '@today', to: '@today+7' } }] } },
+    ],
+  };
+  const viewView = (v, user, m) => ({ id: v.id, entity: v.entity, name: v.name, shared: !!v.shared, config: JSON.parse(JSON.stringify(v.config)), system: false, mine: v.ownerUserId === user.id,
+    ownerName: userById(v.ownerUserId)?.fullName ?? 'Unknown', canEdit: v.ownerUserId === user.id || m.profile === 'ADMIN', updatedAt: v.updatedAt });
+  const viewPermission = (entity) => (entity === 'TASK' ? 'TASKS_VIEW' : 'PROJECTS_VIEW');
   return {
     PROFILES, profileOf, PROJECT_STATUSES, TASK_PRIORITIES, STATUS_COLORS, MAX_STATUSES, MAX_DEPTH, MAX_TAGS, TAG_LENGTH, TITLE_MAX, FIELD_TYPES, UNIQUE_TYPES, MAX_FIELDS, MAX_LAYOUTS,
     reset() { db = seed(); save(); if (typeof AutomationApi !== 'undefined') AutomationApi.reset(); },
@@ -1227,6 +1282,124 @@ const Store = (() => {
       }
       rows.sort((a, b) => (a.dueDate || '9999') < (b.dueDate || '9999') ? -1 : (a.dueDate || '9999') > (b.dueDate || '9999') ? 1 : a.key.localeCompare(b.key, undefined, { numeric: true }));
       return { tasks: rows, today: isoToday(), projects: projs.map((p) => ({ id: p.id, key: p.key, name: p.name, canCreate: may(m, 'TASKS_CREATE') && canWork(p, user, m), canEdit: may(m, 'TASKS_EDIT') && canWork(p, user, m), statuses: statusList(projectTaskLayout(portalId, p)).map((x) => ({ id: x.id, name: x.name, type: x.type, color: x.color, isDefault: !!x.isDefault })) })).sort((a, b) => a.name.localeCompare(b.name)) };
+    }),
+    /* ----- list queries: filter, search, sort, group and page on the "server" (see js/query.js for the contract) ----- */
+    /** The fields of a list, for the filter panel and the column picker: the module's own fields and every active custom field. */
+    listFields: (portalId, entity, scope = {}) => call(() => {
+      const { user, m } = requirePermission(portalId, viewPermission(entity));
+      const projs = entity === 'TASK' ? (scope.projectId ? [needTaskProject(portalId, scope.projectId).p] : db.projects.filter((p) => p.portalId === portalId && !p.deletedAt && canSee(p, user, m))) : [];
+      return catalogue(portalId, entity, projs, scope);
+    }),
+    queryProjects: (portalId, query = {}) => call(() => {
+      const { user, m } = requirePermission(portalId, 'PROJECTS_VIEW');
+      const cat = catalogue(portalId, 'PROJECT', [], {}), type = (f) => cat.find((c) => c.field === f)?.type || 'TEXT', env = { today: isoToday(), meId: user.id };
+      let rows = db.projects.filter((p) => p.portalId === portalId && !p.deletedAt && canSee(p, user, m)).map((p) => ({ p, e: enrich(p, user, m) }));
+      const val = (r, f) => ({ name: r.p.name, key: r.p.key, description: r.p.description, status: r.p.status, owner: r.p.ownerId, startDate: r.p.startDate, endDate: r.p.endDate, visibility: r.p.visibility,
+        progress: r.e.progress, memberCount: r.e.memberCount, createdAt: r.p.createdAt ? dayOf(r.p.createdAt) : null }[f] ?? (f.startsWith('cf_') ? activeValues(portalId, r.p)[f] : undefined));
+      const q = String(query.q || '').trim().toLowerCase();
+      if (q) rows = rows.filter((r) => `${r.p.name} ${r.p.key}`.toLowerCase().includes(q));
+      rows = ListQuery.filterRows(rows, query, type, val, env);
+      rows = ListQuery.sortRows(rows, query.sort, type, val, (a, b) => a.p.name.localeCompare(b.p.name));
+      const pg = ListQuery.page(rows, query.page), wanted = (query.fields || []).filter((f) => f.startsWith('cf_'));
+      return { items: pg.items.map((r) => ({ ...r.e, createdAt: r.p.createdAt || null, customValues: Object.fromEntries(wanted.filter((f) => !isEmpty(activeValues(portalId, r.p)[f])).map((f) => [f, activeValues(portalId, r.p)[f]])) })), total: pg.total, nextCursor: pg.nextCursor };
+    }),
+    /** scope: { projectId } (a project's Tasks tab), { mine: true } or {} (every task I can see). */
+    queryTasks: (portalId, scope = {}, query = {}) => call(() => {
+      const { user, m } = requirePermission(portalId, 'TASKS_VIEW');
+      const projs = scope.projectId ? [needTaskProject(portalId, scope.projectId).p] : db.projects.filter((p) => p.portalId === portalId && !p.deletedAt && canSee(p, user, m));
+      const cat = catalogue(portalId, 'TASK', projs, scope), type = (f) => cat.find((c) => c.field === f)?.type || 'TEXT', today = isoToday(), env = { today, meId: user.id };
+      const client = m.profile === 'CLIENT', show = query.show || {}, listOf = (id) => db.taskLists.find((l) => l.id === id), q = String(query.q || '').trim().toLowerCase();
+      const usableRules = (query.rules || []).filter(ListQuery.usable), sub = !!show.subtasks || !!usableRules.length || !!q;
+      let rows = [];
+      for (const p of projs) {
+        const lay = projectTaskLayout(portalId, p), inLayout = new Set(layoutFields(portalId, lay).map((f) => f.apiName));
+        if (scope.projectId) ensureGeneralList(portalId, p.id);
+        for (const t of db.tasks) {
+          if (t.projectId !== p.id || t.deletedAt) continue;
+          const list = listOf(t.listId);
+          if (client && list?.flag !== 'EXTERNAL') continue;
+          if (scope.mine && !t.ownerIds.includes(user.id)) continue;
+          if (!show.archivedLists && list?.archived) continue;
+          const row = { ...taskRow(t, lay), projectId: p.id, projectKey: p.key, projectName: p.name, listName: list?.name || '' };
+          if (scope.mine && !show.closed && row.closed) continue;
+          if (!sub && t.parentId) continue;
+          rows.push({ t, p, lay, row, inLayout });
+        }
+      }
+      if (q) rows = rows.filter((r) => r.row.title.toLowerCase().includes(q) || r.row.key.toLowerCase().includes(q) || r.row.tags.some((x) => x.toLowerCase().includes(q)));
+      const val = (r, f) => {
+        switch (f) {
+          case 'key': return r.row.key; case 'title': return r.row.title; case 'status': return r.row.status.name; case 'statusType': return r.row.status.type; case 'priority': return r.row.priority;
+          case 'owners': return r.row.ownerIds; case 'startDate': return r.row.startDate; case 'dueDate': return r.row.dueDate; case 'completion': return r.row.completion; case 'workHours': return r.row.workHours;
+          case 'tags': return r.row.tags; case 'list': return r.row.listId; case 'project': return r.row.projectId; case 'isSubtask': return !!r.row.parentId; case 'overdue': return r.row.overdue;
+          case 'createdAt': return r.t.createdAt ? dayOf(r.t.createdAt) : null;
+          default: return f.startsWith('cf_') && r.inLayout.has(f) ? r.t.customValues?.[f] : undefined;
+        }
+      };
+      rows = ListQuery.filterRows(rows, query, type, val, env);
+      const total = rows.length;
+      // grouping: the server orders by the group first, so a page never splits a group's start, and counts every group over the whole filtered set
+      const g = query.groupBy && query.groupBy !== 'none' ? query.groupBy : null;
+      const dueBucket = (r) => (!r.row.dueDate ? 'none' : r.row.dueDate < today ? (r.row.closed ? 'earlier' : 'overdue') : r.row.dueDate === today ? 'today' : r.row.dueDate <= ListQuery.addDays(today, 7) ? 'week' : 'later');
+      const groupId = (r) => (g === 'status' ? r.row.status.name.toLowerCase() : g === 'priority' ? r.row.priority : g === 'owner' ? (r.row.ownerIds[0] || 'none') : g === 'list' ? (scope.projectId ? r.row.listId : `${r.row.projectId}:${r.row.listId}`) : g === 'due' ? dueBucket(r) : 'all');
+      const order = { status: [...new Map(projs.flatMap((p) => statusList(projectTaskLayout(portalId, p))).map((x) => [x.name.toLowerCase(), x])).values()].sort((a, b) => (a.type === 'CLOSED') - (b.type === 'CLOSED')).map((x) => x.name.toLowerCase()),
+        priority: ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'NONE'], due: ['overdue', 'today', 'week', 'later', 'none', 'earlier'], owner: peopleOptions(portalId).map((x) => x.id).concat('none'),
+        list: scope.projectId ? listsOf(scope.projectId).map((l) => l.id) : [] }[g] || [];
+      const rank = (r) => { const i = order.indexOf(groupId(r)); return i < 0 ? 999 : i; };
+      const tie = scope.projectId ? (a, b) => a.t.seq - b.t.seq : (a, b) => ((a.row.dueDate || '9999') < (b.row.dueDate || '9999') ? -1 : (a.row.dueDate || '9999') > (b.row.dueDate || '9999') ? 1 : a.row.key.localeCompare(b.row.key, undefined, { numeric: true }));
+      rows = ListQuery.sortRows(rows, query.sort, type, val, tie);
+      let groups = null;
+      if (g) {
+        const counts = new Map(); rows.forEach((r) => counts.set(groupId(r), (counts.get(groupId(r)) || 0) + 1));
+        rows = rows.map((r, i) => [r, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map((x) => x[0]);
+        groups = [...counts.entries()].map(([id, count]) => ({ id, count })).sort((a, b) => (order.indexOf(a.id) < 0 ? 999 : order.indexOf(a.id)) - (order.indexOf(b.id) < 0 ? 999 : order.indexOf(b.id)) || String(a.id).localeCompare(String(b.id)));
+      }
+      const pg = ListQuery.page(rows, query.page), wanted = (query.fields || []).filter((f) => f.startsWith('cf_'));
+      const items = pg.items.map((r) => ({ ...r.row, createdAt: r.t.createdAt || null, customValues: Object.fromEntries(wanted.filter((f) => r.inLayout.has(f) && !isEmpty(r.t.customValues?.[f])).map((f) => [f, r.t.customValues[f]]))}));
+      const meta = projs.map((p) => ({ id: p.id, key: p.key, name: p.name, canCreate: may(m, 'TASKS_CREATE') && canWork(p, user, m), canEdit: may(m, 'TASKS_EDIT') && canWork(p, user, m),
+        statuses: statusList(projectTaskLayout(portalId, p)).map((x) => ({ id: x.id, name: x.name, type: x.type, color: x.color, isDefault: !!x.isDefault })) }));
+      const out = { tasks: items, total, nextCursor: pg.nextCursor, groups, today, projects: meta };
+      if (scope.projectId) { const p = projs[0], lay = projectTaskLayout(portalId, p); Object.assign(out, { statuses: statusList(lay), canEdit: meta[0].canEdit, canCreate: meta[0].canCreate, canManageLists: canEditProject(p, user, m) && may(m, 'TASKS_EDIT'), canRestore: may(m, 'TASKS_DELETE') && canWork(p, user, m), project: { id: p.id, key: p.key, name: p.name }, layoutName: lay.name }); }
+      return out;
+    }),
+    /* ----- saved views: filters + columns + sort + grouping, personal or shared with the portal ----- */
+    listViews: (portalId, entity) => call(() => {
+      const { user, m } = requirePermission(portalId, viewPermission(entity));
+      db.views = db.views || [];
+      const sys = SYSTEM_VIEWS[entity].map((v) => ({ ...v, entity, system: true, shared: false, mine: false, canEdit: false, config: JSON.parse(JSON.stringify(v.config)) }));
+      const all = db.views.filter((v) => v.portalId === portalId && v.entity === entity && (v.ownerUserId === user.id || v.shared)).map((v) => viewView(v, user, m)).sort((a, b) => a.name.localeCompare(b.name));
+      return [...sys, ...all.filter((v) => v.mine), ...all.filter((v) => !v.mine)];
+    }),
+    /** Create (no id) or change (id) a view. Only its owner or an Admin changes it; a system view is never changed. */
+    saveView: (portalId, f) => call(() => {
+      const { user, m } = requirePermission(portalId, viewPermission(f.entity));
+      db.views = db.views || [];
+      const name = String(f.name ?? '').trim();
+      if (!name) fail('VALIDATION', 'Name the view.', { name: 'Name the view.' });
+      if (name.length > 60) fail('VALIDATION', 'Use 60 characters or fewer.', { name: 'Use 60 characters or fewer.' });
+      const clash = db.views.some((v) => v.portalId === portalId && v.entity === f.entity && v.id !== f.id && v.ownerUserId === user.id && v.name.toLowerCase() === name.toLowerCase());
+      if (clash) fail('VALIDATION', 'You already have a view with that name.', { name: 'You already have a view with that name.' });
+      const cfg = JSON.parse(JSON.stringify(f.config || {}));
+      let v;
+      if (f.id) {
+        v = db.views.find((x) => x.portalId === portalId && x.id === f.id);
+        if (!v) fail('VIEW_NOT_FOUND', 'That view does not exist any more.');
+        if (!(v.ownerUserId === user.id || m.profile === 'ADMIN')) fail('FORBIDDEN', 'Only the person who made a view (or an Admin) can change it.');
+        Object.assign(v, { name, shared: !!f.shared, config: cfg, updatedAt: Date.now() });
+      } else {
+        v = { id: 'v' + token(), portalId, entity: f.entity, name, ownerUserId: user.id, shared: !!f.shared, config: cfg, createdAt: Date.now(), updatedAt: Date.now() };
+        db.views.push(v);
+      }
+      return viewView(v, user, m);
+    }),
+    deleteView: (portalId, id) => call(() => {
+      db.views = db.views || [];
+      const v = db.views.find((x) => x.portalId === portalId && x.id === id);
+      if (!v) fail('VIEW_NOT_FOUND', 'That view does not exist any more.');
+      const { user, m } = requirePermission(portalId, viewPermission(v.entity));
+      if (!(v.ownerUserId === user.id || m.profile === 'ADMIN')) fail('FORBIDDEN', 'Only the person who made a view (or an Admin) can delete it.');
+      db.views = db.views.filter((x) => x.id !== id);
+      return { id };
     }),
     taskTags: (portalId) => call(() => { requirePermission(portalId, 'TASKS_VIEW'); const seen = new Map(); for (const t of db.tasks) if (t.portalId === portalId) for (const x of t.tags) if (!seen.has(x.toLowerCase())) seen.set(x.toLowerCase(), x); return [...seen.values()].sort(); }),
     addTaskComment: (portalId, taskId, body) => call(() => {
