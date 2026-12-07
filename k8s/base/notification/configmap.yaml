@@ -1,0 +1,21 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: notification-config
+data:
+  # Notification has its own database on the same Postgres server (database per service).
+  SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/notification
+  SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+  SPRING_DATA_REDIS_HOST: redis
+  SPRING_DOCKER_COMPOSE_ENABLED: "false"
+  # The default mail server (the Mailpit pod). A portal's own SMTP account replaces it for that portal's mail.
+  SPRING_MAIL_HOST: mailpit
+  SPRING_MAIL_PORT: "1025"
+  # Tokens are verified with Platform's public keys over the Service name, not through the gateway.
+  PROJECTY_TOKEN_JWK_SET_URI: http://platform-service:8081/.well-known/jwks.json
+  # Must equal the issuer Platform puts into the tokens (see platform-config).
+  PROJECTY_TOKEN_ISSUER: http://localhost
+  PROJECTY_CORS_ALLOWED_ORIGINS: http://localhost:4200
+  SERVER_SHUTDOWN: graceful
+  SPRING_LIFECYCLE_TIMEOUT_PER_SHUTDOWN_PHASE: 20s
+  MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED: "true"

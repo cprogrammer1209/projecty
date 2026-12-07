@@ -1,0 +1,11 @@
+# A PodDisruptionBudget limits voluntary disruptions (node drains, upgrades): at least one pod must stay available, so
+# `kubectl drain` waits instead of taking the last pod of the service down.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: notification-service
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: notification-service

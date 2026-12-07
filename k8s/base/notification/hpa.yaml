@@ -1,0 +1,23 @@
+# HorizontalPodAutoscaler: adds pods when the average CPU use passes 40% of the pods' CPU request (250m) and removes them
+# again when it falls. Needs metrics-server (k8s/addons/metrics-server). The Deployment has no replicas field, so this owns it.
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: notification-service
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: notification-service
+  minReplicas: 1
+  maxReplicas: 3
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 40
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 60   # dev: shrink after one quiet minute instead of the default five

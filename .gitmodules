@@ -10,3 +10,7 @@
 [submodule "work-service"]
 	path = work-service
 	url = https://github.com/cprogrammer1209/work-service.git
+[submodule "notification-service"]
+	path = notification-service
+	url = https://github.com/cprogrammer1209/projecty-notification-service.git
+	branch = PROJECTY_DEV

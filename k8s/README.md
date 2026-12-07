@@ -8,7 +8,7 @@ span several of them. Plain YAML, applied with Kustomize (built into `kubectl`).
 k8s/
 ├── cluster/server-config.yaml   /etc/rancher/k3s/config.yaml for the first server (tls-san, storage node label)
 ├── cluster/agent-config.yaml    the same file for every extra server (server URL and token)
-├── base/                        one folder per workload: mailpit, redis, postgres, kafka, platform, work, plus
+├── base/                        one folder per workload: mailpit, redis, postgres, kafka, platform, work, notification, plus
 │                                ingress.yaml (the gateway routes). The Angular apps are NOT in the cluster.
 ├── overlays/dev/                the k3s variant: Postgres and Kafka pinned to the node labelled projecty/storage=true
 ├── overlays/codespace/          dev plus CORS and cookie settings for apps hosted on another site (e.g. Vercel)
@@ -53,7 +53,7 @@ BASE=http://<server-ip> k8s/verify.sh        (needs curl, jq, python3, kubectl)
 - `PROJECTY_TOKEN_ISSUER` ends up in every access token (`iss`) and Work checks it, so both ConfigMaps must hold the same,
   real address users reach the gateway on (for example `https://api.example.com`). The default `http://localhost` only works
   when you call the gateway from the server itself. `overlays/codespace` also lists the allowed frontend origins; edit them too.
-- Images come from Docker Hub (`yuvaraj1102003/projecty-platform-service:production` and `...-work-service:production`),
+- Images come from Docker Hub (`yuvaraj1102003/projecty-platform-service:production` and `...-work-service:production`, `...-notification-service:production`),
   published by CI on every push to `PROJECTY_PRODUCTION`. `imagePullPolicy: Always`, so a restart pulls the latest:
   `kubectl -n projecty rollout restart deploy/platform-service deploy/work-service`. Pin a release with the `:sha-<commit>` tag.
   A private repository would need an image pull secret.
@@ -100,3 +100,8 @@ TLS (Traefik + cert-manager or Let's Encrypt), a registry and CI that deploys, r
 move between servers), HA control plane (3 servers with embedded etcd), NetworkPolicies, real secrets management (the Secrets
 here hold the local-only values from `compose.yaml`), monitoring, Helm. Multi-cluster (separate clusters linked together) is a
 later step; one k3s cluster across servers does not need it.
+
+**Notification.** `base/notification` sends email; `/api/notifications` is routed to it before `/api`. Before real use replace
+`PROJECTY_SERVICE_KEY` and `PROJECTY_SECRETS_ENCRYPTION_KEY` in `base/notification/secret.yaml` (`openssl rand -base64 32`), and never
+change the encryption key afterwards. On an existing cluster the `notification` database is not created by the init script: run
+`kubectl -n projecty exec statefulset/postgres -- psql -U projecty -d platform -c "CREATE DATABASE notification"`.

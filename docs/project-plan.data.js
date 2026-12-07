@@ -4,7 +4,7 @@
  * Progress counts MVP stories only; V1 and LATER stories are listed but not counted.
  */
 const PLAN_UPDATED = "2026-12-07";
-const NOW = {"step": 22, "layer": "fe", "state": "next", "note": "Step 8 Views is built end to end (server-side filters, columns, sort and saved views in work-service and the Angular app) and checked against the running stack; waiting for your review. Nothing is committed or pushed from this step yet."};
+const NOW = {"step": 9, "layer": "be", "state": "doing", "note": "Notification service: delivery engine and per-portal email settings (Gmail, Outlook, Zoho, custom SMTP) are built and checked through the API. It now runs in compose, compose.prod and k8s (ingress /api/notifications) and is its own repo. Next: moving Platform mail onto it, then the Angular settings page. SMS and WhatsApp are on hold."};
 const PHASES = [{"id": 0, "name": "Phase 0 · Foundation", "ms": "M0"}, {"id": 1, "name": "Phase 1 · Core Work Management", "ms": "M1"}, {"id": 2, "name": "Phase 2 · Second Work Type & Findability", "ms": "M2"}, {"id": 3, "name": "Phase 3 · Planning & Time", "ms": "M3"}, {"id": 4, "name": "Phase 4 · Automation & Collaboration", "ms": "M4"}, {"id": 5, "name": "Phase 5 · Insight Layer", "ms": "M5"}, {"id": 6, "name": "Phase 6 · Platform, AI & Commercial", "ms": "M6"}];
 const MILESTONES = [{"id": "M0", "name": "Foundation", "what": "Sign up, create a portal, invite users, log in, assign profiles. Audit and events flowing."}, {"id": "M1", "name": "Usable Core", "what": "Projects, tasks, comments, list and Kanban views, notifications, attachments. First deployable release."}, {"id": "M2", "name": "Core Complete", "what": "Custom fields and layouts, issues, global search, Notification service extracted."}, {"id": "M3", "name": "Planning & Time", "what": "Gantt, calendar, timesheets with approval, utilization, budgets."}, {"id": "M4", "name": "Automation", "what": "Workflow rules, blueprints, SLAs, feeds, forums, wiki. Automation service live."}, {"id": "M5", "name": "Insight", "what": "Reports, dashboards, portfolio view."}, {"id": "M6", "name": "Platform & Commercial", "what": "Public API, webhooks, AI, SSO, plans and billing."}];
 const MODULES = [
@@ -312,19 +312,20 @@ const MODULES = [
   step: 9,
   name: "Notifications",
   phase: 1,
-  service: "Work → Notification",
+  service: "Notification",
   req: 2,
   file: "09-notifications.md",
   goal: "Keeps people informed about what matters to them, through the right channel, at the right frequency, without spamming them.",
   scopeIn: "in-app notification center, email notifications, real-time push to the open browser, per-user preferences per event type and channel, daily and weekly digests, portal defaults.",
   scopeOut: "mobile push (no mobile apps), WhatsApp and SMS (LATER, through Automation), user-defined notification rules (Step 18).",
   layers: {"proto": 0, "be": 0, "fe": 0},
-  decisions: [{"date": "2026-10-25", "text": "Starts as a module inside Work; Notification service is extracted in Phase 2."}],
+  decisions: [{"date": "2026-10-25", "text": "Starts as a module inside Work; Notification service is extracted in Phase 2."}, {"date": "2026-12-07", "text": "Changed: built as its own Spring Boot service (notification-service, port 8084, own database) from the start. SMS and WhatsApp (Twilio) are pulled in: each portal saves its own credentials and a channel switches on when they exist. Platform's verify, reset and invite emails move here."}],
+  history: [{"date": "2026-12-07", "text": "Phase 1: notification-service scaffold, delivery module (stored deliveries, retry worker, email over SMTP, templates) and the service-key internal API. Phases 2 to 6 (Twilio channels, bell and events, preferences and digests, moving Platform mail, compose/k8s/frontend) not started."}, {"date": "2026-12-07", "text": "Email first: per-portal email settings (Gmail, Outlook, Zoho or custom SMTP with an app password), saved encrypted, with a test send and a fallback to the platform mail server. Customer API under /api/notifications/settings/email behind NOTIFICATION_MANAGE (Admin, Platform Flyway V13). SMS and WhatsApp are on hold. The settings page in the Angular app is not built."}, {"date": "2026-12-07", "text": "Notification service is its own repo (projecty-notification-service, root submodule) and is wired into compose.yaml (apps profile, 8084), compose.prod.yaml (needs NOTIFICATION_ENCRYPTION_KEY and NOTIFICATION_SERVICE_KEY), k8s/base/notification (ingress /api/notifications, database init, codespace CORS) and the k8s verify script. Not run on a cluster."}],
   stories: [
     {"id": "NTF-US-01", "tier": "MVP", "text": "As a user, I see a bell icon with an unread count and a list of my notifications, newest first.", "proto": "todo", "be": "todo", "fe": "todo"},
     {"id": "NTF-US-02", "tier": "MVP", "text": "As a user, I click a notification to open the related item, and it's marked read.", "proto": "todo", "be": "todo", "fe": "todo"},
     {"id": "NTF-US-03", "tier": "MVP", "text": "As a user, I mark one or all notifications as read.", "proto": "todo", "be": "todo", "fe": "todo"},
-    {"id": "NTF-US-04", "tier": "MVP", "text": "As a user, I receive an email for assignments and mentions.", "proto": "todo", "be": "todo", "fe": "todo"},
+    {"id": "NTF-US-04", "tier": "MVP", "text": "As a user, I receive an email for assignments and mentions.", "proto": "todo", "be": "doing", "fe": "todo"},
     {"id": "NTF-US-05", "tier": "V1", "text": "As a user, I configure per event type whether I get in-app, email, digest, or nothing.", "proto": "todo", "be": "todo", "fe": "todo"},
     {"id": "NTF-US-06", "tier": "V1", "text": "As a user, new notifications appear instantly without refreshing (real-time).", "proto": "todo", "be": "todo", "fe": "todo"},
     {"id": "NTF-US-07", "tier": "V1", "text": "As a user, I receive a daily digest email (at a time I choose, in my time zone) with my overdue items, items due today, and unread activity.", "proto": "todo", "be": "todo", "fe": "todo"},

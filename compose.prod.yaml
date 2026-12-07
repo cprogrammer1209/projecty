@@ -137,6 +137,39 @@ services:
       platform-service:
         condition: service_healthy
 
+  # Sends email (verify, reset, invite and each portal's own SMTP account). NOTIFICATION_ENCRYPTION_KEY protects the saved
+  # SMTP passwords: generate it once with `openssl rand -base64 32` and never change it, or saved passwords become unreadable.
+  notification-service:
+    image: ${DOCKERHUB_USER}/projecty-notification-service:${IMAGE_TAG:-production}
+    restart: unless-stopped
+    ports:
+      - "8084:8084"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/notification
+      SPRING_DATASOURCE_USERNAME: projecty
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PASSWORD: ${REDIS_PASSWORD}
+      SPRING_MAIL_HOST: ${SMTP_HOST:-mailpit}
+      SPRING_MAIL_PORT: ${SMTP_PORT:-1025}
+      SPRING_MAIL_USERNAME: ${SMTP_USERNAME:-}
+      SPRING_MAIL_PASSWORD: ${SMTP_PASSWORD:-}
+      PROJECTY_CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS}
+      PROJECTY_TOKEN_ISSUER: ${PUBLIC_API_URL}
+      PROJECTY_TOKEN_JWK_SET_URI: http://platform-service:8081/.well-known/jwks.json
+      PROJECTY_SERVICE_KEY: ${NOTIFICATION_SERVICE_KEY:?set NOTIFICATION_SERVICE_KEY}
+      PROJECTY_SECRETS_ENCRYPTION_KEY: ${NOTIFICATION_ENCRYPTION_KEY:?set NOTIFICATION_ENCRYPTION_KEY}
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:8084/actuator/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 40s
+    depends_on:
+      platform-service:
+        condition: service_healthy
+
   # Optional: serve the Angular apps from containers instead of Vercel.
   frontend:
     profiles: ["frontends"]

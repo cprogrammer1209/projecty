@@ -175,6 +175,17 @@ Automation is also a **consumer**, with two groups: `automation-service-access` 
 
 Platform added `AUTOMATION_VIEW` (Admin, Manager, Employee), `AUTOMATION_MANAGE` and `AUTOMATION_EXECUTE` (Admin, Manager) in Flyway `V11` (with another backfill of member events).
 
+## Notification events (Notification service)
+
+Published by the Notification service through its own outbox, topic `projecty.notification` (aggregate `NOTIFICATION`, message key = portal id). Payloads never contain credentials.
+
+| Event | Topic | Aggregate | Raised when | Payload |
+|---|---|---|---|---|
+| `EmailSettingsChanged` | `projecty.notification` | `NOTIFICATION` | A portal saves its own email account (or switches it on or off) | `portalId`, `setting` (`email`), `provider`, `enabled` |
+| `EmailSettingsRemoved` | `projecty.notification` | `NOTIFICATION` | A portal removes its email account and goes back to the platform default | `portalId`, `setting` (`email`) |
+
+Notification is also a **consumer**: group `notification-service` reads `projecty.member` (permissions and membership, like Work). Platform added `NOTIFICATION_MANAGE` (Admin only) in Flyway `V13`, with a backfill of the active Admins' member events.
+
 ## Rules for producers
 
 1. Every service method that creates, updates or deletes portal data publishes in the same transaction through `OutboxWriteService` (`modules/outbox/api`). Never call Kafka directly.

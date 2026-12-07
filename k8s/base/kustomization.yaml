@@ -8,5 +8,6 @@ resources:
   - kafka
   - platform
   - work
+  - notification
   - automation
   - ingress.yaml

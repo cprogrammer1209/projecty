@@ -17,6 +17,13 @@ spec:
                 name: work-service
                 port:
                   number: 8082
+          - path: /api/notifications
+            pathType: Prefix
+            backend:
+              service:
+                name: notification-service
+                port:
+                  number: 8084
           - path: /api/automation
             pathType: Prefix
             backend:

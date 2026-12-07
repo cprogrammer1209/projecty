@@ -28,6 +28,7 @@ PASSWORD='Str0ng-Passw0rd-2026'
 echo "== routing"
 check "/api/me without token reaches Platform (401)" "$(code $BASE/api/me)" 401
 check "/api/work/projects without token reaches Work (401)" "$(code $BASE/api/work/projects)" 401
+check "/api/notifications/settings/email without token reaches Notification (401)" "$(code $BASE/api/notifications/settings/email)" 401
 # Only /api is routed to the backends. Anything else must not return backend content (today the gateway answers 404; if a
 # static frontend is ever put behind it, that would answer with its own page), so the check is on the content, not the code.
 not_backend() { # path, pattern that only the backend would return

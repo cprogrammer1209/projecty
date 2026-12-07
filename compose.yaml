@@ -195,6 +195,27 @@ services:
     labels:
       org.springframework.boot.ignore: "true"
 
+  notification-service:
+    profiles: ["apps"]
+    build: ./notification-service
+    ports:
+      - "8084:8084"
+    environment:
+      <<: *service-env
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/notification
+      PROJECTY_TOKEN_JWK_SET_URI: http://platform-service:8081/.well-known/jwks.json
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:8084/actuator/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 40s
+    depends_on:
+      platform-service:
+        condition: service_healthy
+    labels:
+      org.springframework.boot.ignore: "true"
+
   frontend:
     profiles: ["apps"]
     build: ./frontend
