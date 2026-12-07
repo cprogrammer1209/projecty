@@ -181,8 +181,8 @@ Published by the Notification service through its own outbox, topic `projecty.no
 
 | Event | Topic | Aggregate | Raised when | Payload |
 |---|---|---|---|---|
-| `EmailSettingsChanged` | `projecty.notification` | `NOTIFICATION` | A portal saves its own email account (or switches it on or off) | `portalId`, `setting` (`email`), `provider`, `enabled` |
-| `EmailSettingsRemoved` | `projecty.notification` | `NOTIFICATION` | A portal removes its email account and goes back to the platform default | `portalId`, `setting` (`email`) |
+| `EmailSettingsChanged` | `projecty.notification` | `NOTIFICATION` | A portal saves one of its email accounts (adds, edits, switches it on or off, or makes it the default; a portal can have several) | `portalId`, `setting` (`email`), `accountId`, `provider`, `enabled` |
+| `EmailSettingsRemoved` | `projecty.notification` | `NOTIFICATION` | A portal removes one of its email accounts (with none left it goes back to the platform default) | `portalId`, `setting` (`email`), `accountId` |
 
 Notification is also a **consumer**: group `notification-service` reads `projecty.member` (permissions and membership, like Work). Platform added `NOTIFICATION_MANAGE` (Admin only) in Flyway `V13`, with a backfill of the active Admins' member events.
 
