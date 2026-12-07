@@ -14,3 +14,11 @@
 	path = notification-service
 	url = https://github.com/cprogrammer1209/projecty-notification-service.git
 	branch = PROJECTY_DEV
+[submodule "automation-service"]
+	path = automation-service
+	url = https://github.com/cprogrammer1209/projecty-automation-service.git
+	branch = PROJECTY_DEV
+[submodule "automation-frontend"]
+	path = automation-frontend
+	url = https://github.com/cprogrammer1209/projecty-automation-frontend.git
+	branch = PROJECTY_DEV
