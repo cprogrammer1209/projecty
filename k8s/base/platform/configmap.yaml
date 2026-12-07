@@ -7,7 +7,8 @@ metadata:
   name: platform-config
 data:
   SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/platform
-  SPRING_MAIL_HOST: mailpit
+  # Verify, reset and invite emails go to the Notification service (it sends them through Mailpit here).
+  PROJECTY_NOTIFICATION_BASE_URL: http://notification-service:8084
   SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
   SPRING_DATA_REDIS_HOST: redis
   # The spring-boot-docker-compose dependency would try to start compose.yaml; there is no Docker in the pod.
