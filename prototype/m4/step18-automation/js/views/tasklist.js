@@ -279,6 +279,8 @@ const TaskList = (() => {
         <span class="hint">${kbd('S')}${kbd('P')}${kbd('A')}</span></div>`;
     };
     /** The header row above the groups: the chosen columns, click one to sort on the server. */
+    /** The row is as wide as its columns (the title at least 300px); a narrower page scrolls the list sideways. */
+    const listMin = () => 10 + 20 + S.columns().reduce((n, f) => n + 10 + (f.pinned ? 300 : f.width || 120), 0) + 12;
     const colHeadHtml = () => `<div class="tv-colhead" role="row"><span class="ch" style="width:20px"></span>${S.headerCells((f, attrs, label) => `<span class="ch${f.pinned ? ' title' : ''}" ${attrs}${f.pinned ? '' : ` style="width:${f.width}px"`}>${label}</span>`)}</div>`;
     const moreHtml = () => (r.D.next ? `<div class="tv-loadmore"><span>Showing ${r.D.tasks.length} of ${r.D.total}</span><button class="tb" type="button" data-more${r.more ? ' disabled' : ''}>${r.more ? 'Loading…' : 'Load more'}</button></div>` : `<div class="tv-loadmore"><span>${plural(r.D.total, 'task')}</span></div>`);
     const cardHtml = (t) => `<article class="card${t.closed ? ' done' : ''}${r.focus === t.id ? ' focus' : ''}" draggable="${canEdit(t)}" data-card="${esc(t.id)}" data-open="${esc(t.id)}" data-pid="${esc(t.projectId)}" aria-label="${esc(t.key)} ${esc(t.title)}">
@@ -299,7 +301,7 @@ const TaskList = (() => {
     const listHtml = (tasks) => {
       r.order = []; const key = groupKey();
       const gs = buildGroups(tasks, key);
-      return `<div class="tlist" id="tv-list">${colHeadHtml()}${gs.map((g) => {
+      return `<div class="tlist" id="tv-list" style="--lv-min:${listMin()}px">${colHeadHtml()}${gs.map((g) => {
         const fk = `${key}:${g.id}`, shut = !!st.fold[fk];
         if (!shut) g.items.forEach((t) => r.order.push(t.id));
         return `<section class="tgroup${g.list?.archived ? ' archived' : ''}" data-group="${esc(g.id)}" data-list="${esc(g.list?.id || '')}" aria-label="${esc(g.label)}">${groupHead(g, key, shut)}${shut ? '' : `${g.items.map(rowHtml).join('')}${!g.items.length ? `<div class="tempty">${filtered() ? 'No tasks match the filters.' : 'No tasks here yet.'}</div>` : ''}${qaHtml(g.id)}`}</section>`;

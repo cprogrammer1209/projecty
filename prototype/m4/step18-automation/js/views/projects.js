@@ -237,6 +237,8 @@ const Projects = (() => {
         default: return `<td>${S.cellText(f, p.customValues?.[f.field])}</td>`;
       }
     };
+    /** The columns keep their width; when they do not fit the page the table scrolls sideways instead of squeezing them. */
+    const tableMin = (cols) => cols.reduce((n, f) => n + (f.pinned ? 300 : f.width || 120), 44);
     const render = (s) => {
       if (!S) return `<div class="users-page projects-page"><p class="py-caption" style="padding:16px">Loading projects…</p></div>`;
       const cols = S.columns();
@@ -253,8 +255,8 @@ const Projects = (() => {
             <label class="py-input-wrap search">${icon('search')}<input id="p-search" name="q" placeholder="Search by name or key" aria-label="Search projects" value="${esc(s.q)}" /></label>
             <span class="sp"></span><button class="tb" type="button" id="p-display" aria-haspopup="dialog">${TaskList.ic('disp')}Display</button></div>
           ${S.chipsBar()}
-          <div class="table-wrap"><table class="lv-table">
-            <thead><tr>${S.headerCells((f, attrs, label) => `<th ${attrs}>${label}</th>`)}<th></th></tr></thead>
+          <div class="table-wrap lv-scroll"><table class="lv-table" style="min-width:${tableMin(cols)}px">
+            <thead><tr>${S.headerCells((f, attrs, label) => `<th ${attrs} style="min-width:${f.pinned ? 300 : f.width || 120}px">${label}</th>`)}<th></th></tr></thead>
             <tbody>${rows || `<tr><td colspan="${cols.length + 1}" class="empty">${empty}</td></tr>`}</tbody></table></div>
           ${s.next ? `<div class="lv-more"><span>Showing ${s.items.length} of ${s.total}</span><button class="py-btn py-btn--secondary" type="button" id="p-more"${s.more ? ' disabled' : ''}>${s.more ? 'Loading…' : 'Load more'}</button></div>` : (s.items?.length ? `<div class="lv-more"><span>${s.total === 1 ? '1 project' : `${s.total} projects`}</span></div>` : '')}
         </section></div>`;
